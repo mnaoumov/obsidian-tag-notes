@@ -1,6 +1,6 @@
 # Tag this note
 
-Choose tag notes while writing, without editing YAML by hand. **Tag this note** searches names, paths and aliases; typing `@` opens the same choices inline. Each result shows its path, so equally named notes remain distinguishable.
+Choose tag notes while writing, without editing YAML by hand. `Tag this note` searches names, paths and aliases; typing `@` opens the same choices inline. Each result shows its path, so equally named notes remain distinguishable.
 
 ## Try property tagging
 

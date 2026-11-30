@@ -1,6 +1,6 @@
 # Redundant tags
 
-The **Check redundant tags** command lists every note that links a tag together with one of its descendants. The ancestor link adds nothing, because the narrower tag already places the note under it. The check is read-only: it never edits a note.
+The `Check redundant tags` command lists every note that links a tag together with one of its descendants. The ancestor link adds nothing, because the narrower tag already places the note under it. The check is read-only: it never edits a note.
 
 ## Run the check
 

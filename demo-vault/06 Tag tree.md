@@ -1,6 +1,6 @@
 # Tag tree
 
-The **Open tag tree** command opens a left-sidebar view, like the core Tags pane, built from tag notes and their `broader` links. Each row shows two counts: notes tagged directly, then distinct notes tagged with the tag or anything under it.
+The `Open tag tree` command opens a left-sidebar view, like the core Tags pane, built from tag notes and their `broader` links. Each row shows two counts: notes tagged directly, then distinct notes tagged with the tag or anything under it.
 
 ## Open the tree
 

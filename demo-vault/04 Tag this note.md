@@ -18,7 +18,7 @@ Manual equivalent: set **Tags property** to `keywords`, **Tag folder** to `Mater
 1. Open [Source](<./Materials/04 Tag this note/Source.md>) in editing mode.
 2. Type `@First` after a space. Choose **Alpha**, whose alias is **First**, and press Enter.
 3. The typed text disappears and `keywords` receives a link to [Alpha](<./Materials/04 Tag this note/Tags/Alpha.md>). Choosing Alpha again leaves one property link.
-4. Run **`Tag Notes`: Tag this note**. Search for `New concept` and choose **Create tag note**. The command supports spaces in names; inline completion ends at whitespace.
+4. Run `Tag Notes: Tag this note`. Search for `New concept` and choose **Create tag note**. The command supports spaces in names; inline completion ends at whitespace.
 
 The default trigger is `@` because Obsidian's core tag suggester takes precedence over plugins on `#`. Change **Suggest trigger** to another non-empty value without whitespace if another plugin uses `@`.
 

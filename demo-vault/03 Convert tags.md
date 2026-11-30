@@ -1,6 +1,6 @@
 # Convert tags
 
-Turn existing inline tags and the core `tags` property into links to tag notes. **`Tag Notes`: Convert tags** previews everything before changing a note.
+Turn existing inline tags and the core `tags` property into links to tag notes. `Tag Notes: Convert tags` previews everything before changing a note.
 
 ## Try a migration
 
@@ -15,7 +15,7 @@ return await require('/demoSetup.ts').prepareMigration(app);
 
 Manual equivalent: set **Tags property** to `keywords`, **Parent property** to `broader`, **Tag folder** to `Materials/03 Convert tags/Tags` and **Inline tag conversion** to `Link`. Restore the Source note's tags from the example below.
 
-1. Run **`Tag Notes`: Convert tags**.
+1. Run `Tag Notes: Convert tags`.
 2. Enter `Materials/03 Convert tags` as the folder. An empty folder means the whole vault.
 3. Select **Preview**. Review every note to update and every new or reused tag note. Cancel now to leave the vault unchanged.
 4. Select **Convert**. Inspect Source's `keywords` and the new tag notes' `broader` properties.

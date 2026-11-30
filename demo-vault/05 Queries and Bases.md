@@ -34,7 +34,7 @@ Open [Child](<./Materials/05 Queries and Bases/Tags/Child.md>) and remove its `b
 
 ## Copy a Bases filter
 
-1. Run **`Tag Notes`: Copy Bases filter for tag subtree**.
+1. Run `Tag Notes: Copy Bases filter for tag subtree`.
 2. Search for `Materials/05 Queries and Bases/Tags/Parent`. Search also matches aliases; every choice shows its full path.
 3. Select Parent. The plugin copies a single expression to the clipboard and confirms it with a notice.
 4. In a base, add an advanced filter and paste the expression. The shipped [Tag subtree base](<./Materials/05 Queries and Bases/Tag subtree.base>) shows the same filter as a complete example.

@@ -11,7 +11,7 @@ caption: Open the tag tree
 return await require('/demoSetup.ts').showTagTree(app);
 ```
 
-Manual equivalent: set **Tag folder** to `Materials/06 Tag tree/Tags`, then run **`Tag Notes`: Open tag tree** from the command palette.
+Manual equivalent: set **Tag folder** to `Materials/06 Tag tree/Tags`, then run `Tag Notes: Open tag tree` from the command palette.
 
 The shipped tag notes form this hierarchy:
 

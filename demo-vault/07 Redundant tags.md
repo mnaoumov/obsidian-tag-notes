@@ -11,7 +11,7 @@ caption: Check redundant tags
 return await require('/demoSetup.ts').showRedundantTags(app);
 ```
 
-Manual equivalent: set **Tag folder** to `Materials/07 Redundant tags/Tags`, then run **`Tag Notes`: Check redundant tags** from the command palette.
+Manual equivalent: set **Tag folder** to `Materials/07 Redundant tags/Tags`, then run `Tag Notes: Check redundant tags` from the command palette.
 
 The example has two tag notes, [Garden](<./Materials/07 Redundant tags/Tags/Garden.md>) and [Tomatoes](<./Materials/07 Redundant tags/Tags/Tomatoes.md>), whose `broader` links Garden.
 

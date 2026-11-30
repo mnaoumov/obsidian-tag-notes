@@ -15,15 +15,15 @@ The two properties must differ and cannot use the core `tags` name, which Obsidi
 
 ## Excluded folders
 
-`excludedFolders` defaults to an empty list. Enter one vault-relative folder per line under **Excluded folders**. A note in one of these folders or their subfolders, such as a template carrying `keywords`, never counts as a tagged note: it adds nothing to a tag's counts and never appears in a subtree list or a `tag-notes` block. A real note may still link it as a tag. **Convert tags** leaves the notes there unchanged and never reuses one as a tag note.
+`excludedFolders` defaults to an empty list. Enter one vault-relative folder per line under **Excluded folders**. A note in one of these folders or their subfolders, such as a template carrying `keywords`, never counts as a tagged note: it adds nothing to a tag's counts and never appears in a subtree list or a `tag-notes` block. A real note may still link it as a tag. `Convert tags` leaves the notes there unchanged and never reuses one as a tag note.
 
 ## Inline tag conversion
 
-`inlineTagConversion` controls how **Convert tags** handles body tags: `keep` leaves them in place, `link` replaces each with a link (the default), and `remove` deletes them. Every mode adds links to the note's tags property. The setting applies only to the migration, which requires a preview and confirmation.
+`inlineTagConversion` controls how `Convert tags` handles body tags: `keep` leaves them in place, `link` replaces each with a link (the default), and `remove` deletes them. Every mode adds links to the note's tags property. The setting applies only to the migration, which requires a preview and confirmation.
 
 ## Undo with git
 
-`shouldCommitBulkOperations` is desktop only and off by default. When the vault is inside a `git` repository, every **Convert tags** run is recorded as two commits: `chore: before OP<n>` with whatever was pending, then `OP<n>: Convert tags in <folder>` (or `in entire vault`) with the run's own changes. `Tag Notes: Undo a bulk operation...` lists those runs and reverts the one you pick with `git revert`; a conflict is left for you to resolve. It uses the system `git`, so the repository's own config, hooks and filters apply.
+`shouldCommitBulkOperations` is desktop only and off by default. When the vault is inside a `git` repository, every `Convert tags` run is recorded as two commits: `chore: before OP<n>` with whatever was pending, then `OP<n>: Convert tags in <folder>` (or `in entire vault`) with the run's own changes. `Tag Notes: Undo a bulk operation...` lists those runs and reverts the one you pick with `git revert`; a conflict is left for you to resolve. It uses the system `git`, so the repository's own config, hooks and filters apply.
 
 ## Typing assistance
 

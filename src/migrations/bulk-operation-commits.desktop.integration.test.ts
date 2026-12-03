@@ -13,8 +13,10 @@
  * need the system `git`, which only the desktop app reaches.
  */
 
+import { BULK_OPERATION_LOCK_FILE_NAME } from '@mnaoumov/obsidian-lib/bulk-operation';
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   rmSync,
   writeFileSync
@@ -36,8 +38,12 @@ const FOLDER_PATH = 'BulkOperationCommits';
 const SOURCE_PATH = `${FOLDER_PATH}/Source.md`;
 const SOURCE_CONTENT = 'Sentence #BulkOperationAlpha.\n';
 const TAG_NOTE_PATH = 'Tags/BulkOperationAlpha.md';
-const COMMIT_WAIT_TIMEOUT_IN_MILLISECONDS = 30_000;
-const COMMIT_POLL_INTERVAL_IN_MILLISECONDS = 200;
+// Only a guard against a run that never ends: the wait follows the run's own lock, because the run calls git several
+// times, and on a loaded machine each call can take seconds.
+const RUN_TIMEOUT_IN_MILLISECONDS = 180_000;
+const RUN_POLL_INTERVAL_IN_MILLISECONDS = 200;
+// The guard above has to expire before the test does, so a run that never ends is reported by name.
+const TEST_TIMEOUT_IN_MILLISECONDS = 240_000;
 
 let vaultPath: string;
 
@@ -69,8 +75,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // Turned off only once the operation's commit has landed: the commit is made after the vault goes quiet,
-  // well after the conversion the test waits for.
+  // Turned off only once the run has ended, which the test waits for.
   await evalInObsidian({
     async callback({ app, folderPath, pluginId }): Promise<void> {
       const plugin = app.plugins.getPlugin(pluginId);
@@ -93,10 +98,12 @@ afterAll(async () => {
 
 describe('bulk operation commits (Desktop)', () => {
   it('should record a folder conversion as two commits that a revert undoes', async () => {
-    const convertedContent = await runConvertTagsInFolder();
-    expect(convertedContent).not.toContain('#BulkOperationAlpha');
-
+    await startConvertTagsInFolder();
     const operationCommitSha = await waitForOperationCommit();
+    await waitForClosedDialog();
+    expect(await readSource()).not.toContain('#BulkOperationAlpha');
+    expect(await doesTagNoteExist()).toBe(true);
+
     const subjects = git('log', '--format=%s', '-2', operationCommitSha).split('\n');
     const operationId = /^(?<operationId>OP\d+): /u.exec(subjects[0] ?? '')?.groups?.['operationId'];
     expect(subjects).toEqual([
@@ -108,53 +115,49 @@ describe('bulk operation commits (Desktop)', () => {
 
     git('revert', '--no-edit', operationCommitSha);
 
-    expect(await readFromVault(SOURCE_PATH)).toBe(SOURCE_CONTENT);
-    expect(await doesExistInVault(TAG_NOTE_PATH)).toBe(false);
+    expect(await readSource()).toBe(SOURCE_CONTENT);
+    expect(await doesTagNoteExist()).toBe(false);
     expect(git('status', '--porcelain')).toBe('');
-  });
+  }, TEST_TIMEOUT_IN_MILLISECONDS);
 });
 
 /**
- * Checks whether a path exists the way the vault sees it after git rewrote it from outside.
+ * Checks whether the tag note exists the way the vault sees it, also after git rewrote it from outside.
  *
- * @param path - The vault path.
  * @returns Whether it exists.
  */
-async function doesExistInVault(path: string): Promise<boolean> {
+async function doesTagNoteExist(): Promise<boolean> {
   return evalInObsidian({
     async callback({ app, notePath }): Promise<boolean> {
       return await app.vault.adapter.exists(notePath);
     },
-    input: { notePath: path },
+    input: { notePath: TAG_NOTE_PATH },
     vaultPath
   });
 }
 
 /**
- * Reads a note the way the vault sees it after git rewrote it from outside.
+ * Reads the source note the way the vault sees it, also after git rewrote it from outside.
  *
- * @param path - The note's vault path.
  * @returns Its content.
  */
-async function readFromVault(path: string): Promise<string> {
+async function readSource(): Promise<string> {
   return evalInObsidian({
     async callback({ app, notePath }): Promise<string> {
       return await app.vault.adapter.read(notePath);
     },
-    input: { notePath: path },
+    input: { notePath: SOURCE_PATH },
     vaultPath
   });
 }
 
 /**
- * Turns the commits on, creates the tagged note, runs Convert tags over its folder through the real dialog, and
- * returns the source once the conversion is on disk.
- *
- * @returns The converted source.
+ * Turns the commits on, creates the tagged note and starts Convert tags over its folder through the real dialog. It
+ * does not wait for the run; `waitForOperationCommit` does.
  */
-async function runConvertTagsInFolder(): Promise<string> {
-  return evalInObsidian({
-    async callback({ app, folderPath, lib: { waitUntil }, pluginId, sourceContent, sourcePath, tagNotePath }): Promise<string> {
+async function startConvertTagsInFolder(): Promise<void> {
+  await evalInObsidian({
+    async callback({ app, folderPath, lib: { waitUntil }, pluginId, sourceContent, sourcePath }): Promise<void> {
       const timeoutInMilliseconds = 5000;
       const plugin = app.plugins.getPlugin(pluginId);
       if (!plugin?.onExternalSettingsChange) {
@@ -180,32 +183,53 @@ async function runConvertTagsInFolder(): Promise<string> {
       [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click();
       await waitUntil({ message: 'confirmation available', predicate: () => [...modal.querySelectorAll('button')].some((button) => button.textContent === 'Convert'), timeoutInMilliseconds });
       [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Convert')?.click();
-      await waitUntil({ message: 'migration completed', predicate: () => document.querySelector('.tag-notes-migration') === null, timeoutInMilliseconds });
-      if (!await app.vault.adapter.exists(tagNotePath)) {
-        throw new Error(`Missing tag note ${tagNotePath}`);
-      }
-      return await app.vault.adapter.read(sourcePath);
     },
-    input: { folderPath: FOLDER_PATH, pluginId: PLUGIN_ID, sourceContent: SOURCE_CONTENT, sourcePath: SOURCE_PATH, tagNotePath: TAG_NOTE_PATH },
+    input: { folderPath: FOLDER_PATH, pluginId: PLUGIN_ID, sourceContent: SOURCE_CONTENT, sourcePath: SOURCE_PATH },
     vaultPath
   });
 }
 
 /**
- * Waits for the operation's commit, which lands only after the vault has gone quiet following the run.
+ * Waits for the migration dialog to close, which it does by itself once the run has ended.
+ */
+async function waitForClosedDialog(): Promise<void> {
+  await evalInObsidian({
+    async callback({ lib: { waitUntil } }): Promise<void> {
+      await waitUntil({ message: 'migration dialog closed', predicate: () => document.querySelector('.tag-notes-migration') === null, timeoutInMilliseconds: 20_000 });
+    },
+    vaultPath
+  });
+}
+
+/**
+ * Waits for the run to end and returns its commit.
+ *
+ * The run holds its lock file in the git directory from before its first commit until after its last one, so the
+ * wait ends when the lock has gone and the commit is there, however long the machine takes.
  *
  * @returns The commit's sha.
  */
 async function waitForOperationCommit(): Promise<string> {
+  const lockPath = join(vaultPath, '.git', BULK_OPERATION_LOCK_FILE_NAME);
   const start = performance.now();
-  while (performance.now() - start < COMMIT_WAIT_TIMEOUT_IN_MILLISECONDS) {
-    const sha = git('log', '--format=%H', '-1', '--grep=^OP[0-9]+: ', '--extended-regexp');
-    if (sha) {
-      return sha;
+  let hasRunStarted = false;
+  while (performance.now() - start < RUN_TIMEOUT_IN_MILLISECONDS) {
+    if (existsSync(lockPath)) {
+      hasRunStarted = true;
+    } else {
+      // A quick run may have come and gone before the first look, so the commit counts on its own.
+      const sha = git('log', '--format=%H', '-1', '--grep=^OP[0-9]+: ', '--extended-regexp');
+      if (sha) {
+        return sha;
+      }
+
+      if (hasRunStarted) {
+        throw new Error('The run ended without an OP commit');
+      }
     }
 
-    await delay(COMMIT_POLL_INTERVAL_IN_MILLISECONDS);
+    await delay(RUN_POLL_INTERVAL_IN_MILLISECONDS);
   }
 
-  throw new Error(`No OP commit appeared within ${String(COMMIT_WAIT_TIMEOUT_IN_MILLISECONDS)} ms`);
+  throw new Error(`The run ${hasRunStarted ? 'did not end' : 'never took its lock'} within ${String(RUN_TIMEOUT_IN_MILLISECONDS)} ms`);
 }

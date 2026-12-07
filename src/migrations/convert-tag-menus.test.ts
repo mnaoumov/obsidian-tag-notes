@@ -110,8 +110,8 @@ it('opens its own menu on a core Tags pane row, unless Tag Wrangler built one fo
   const textEl = rowEl.createSpan({ text: 'Bravo' });
   const otherEl = containerEl.createDiv();
   const view = { containerEl, tagDoms: { '#alpha/bravo': { selfEl: rowEl, tag: '#alpha/bravo' } } };
-  const untypedPaneEl = createDiv();
-  const leaves = [castTo<WorkspaceLeaf>({ view }), castTo<WorkspaceLeaf>({ view: { containerEl: untypedPaneEl } })];
+  const deferredPaneEl = createDiv();
+  const leaves = [castTo<WorkspaceLeaf>({ view }), castTo<WorkspaceLeaf>({ isDeferred: true, view: { containerEl: deferredPaneEl } })];
   vi.spyOn(app.workspace, 'getLeavesOfType').mockImplementation((type) => (type === TAG_PANE_VIEW_TYPE ? castTo(leaves) : []));
   app.workspace.setLayoutReady__();
   app.workspace.trigger('layout-change');
@@ -137,7 +137,7 @@ it('opens its own menu on a core Tags pane row, unless Tag Wrangler built one fo
   textEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   const offRow = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
   otherEl.dispatchEvent(offRow);
-  untypedPaneEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  deferredPaneEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   await new Promise((resolve) => {
     window.setTimeout(resolve, 10);
   });

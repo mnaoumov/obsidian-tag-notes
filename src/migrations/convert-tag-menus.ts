@@ -21,11 +21,11 @@
  * `#` inside code or a link is never offered, and the core Tags pane gets the item without `Tag Wrangler`.
  */
 
+import type { TagView } from '@obsidian-typings/obsidian-public-latest';
 import type {
   App,
   Editor,
-  TFile,
-  View
+  TFile
 } from 'obsidian';
 
 import { ComponentEx } from '@mnaoumov/obsidian-lib/components/component-ex';
@@ -59,24 +59,6 @@ declare module 'obsidian' {
 interface ConvertTagMenusComponentConstructorParams {
   readonly app: App;
   readonly openConversion: (tag: string) => void;
-}
-
-/**
- * The part of a core Tags pane row read here (`TagTreeItem` in `obsidian-typings`).
- */
-interface TagPaneRow {
-  readonly selfEl: HTMLElement;
-  /**
-   * The full tag, with its `#`.
-   */
-  readonly tag: string;
-}
-
-/**
- * The part of the core Tags pane view read here (`TagView` in `obsidian-typings`).
- */
-interface TagPaneView extends View {
-  readonly tagDoms?: Record<string, TagPaneRow>;
 }
 
 export class ConvertTagMenusComponent extends ComponentEx {
@@ -135,9 +117,9 @@ export class ConvertTagMenusComponent extends ComponentEx {
     );
   }
 
-  private onTagPaneMenu($event: MouseEvent, view: TagPaneView): void {
+  private onTagPaneMenu($event: MouseEvent, view: TagView): void {
     const target = $event.targetNode;
-    const row = Object.values(view.tagDoms ?? {}).find((entry) => target !== null && entry.selfEl.contains(target));
+    const row = Object.values(view.tagDoms).find((entry) => target !== null && entry.selfEl.contains(target));
     // `Tag Wrangler` builds its menu from a listener of the same event, before or after this one; when it did, the
     // Item goes into that menu instead.
     if (!row || this.isTagWranglerMenuFresh) {
@@ -157,7 +139,11 @@ export class ConvertTagMenusComponent extends ComponentEx {
 
   private watchTagPanes(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(TAG_PANE_VIEW_TYPE)) {
-      const view = leaf.view as TagPaneView;
+      // A deferred pane holds a placeholder view with no rows; it is watched after it loads and the layout changes.
+      if (leaf.isDeferred) {
+        continue;
+      }
+      const view = leaf.view as TagView;
       if (this.tagPaneElements.has(view.containerEl)) {
         continue;
       }

@@ -30,6 +30,10 @@ What already exists, so the plugin does not rebuild it:
 
 None of them makes the note the tag. That inversion is this plugin's whole scope.
 
+## The documentation site is the demo vault
+
+`https://mnaoumov.dev/obsidian-tag-notes/` is built from `demo-vault/` by `npm run docs:build` (`buildPluginDocsSite` from `@mnaoumov/obsidian-dev-toolkit/docs-site/plugin-docs-site`, configured in `scripts/docs-site-config.ts`), and deployed by `.github/workflows/build-pages.yml` on each release or a dispatch on `main`. A numbered vault-root note becomes `guides/<slug>/` with its number dropped (`06 Tag tree.md` is `guides/tag-tree/`), `00 Start.md` is the home page, and other notes are pages under `vault/`. Renaming a numbered note therefore moves its URL, which the README links to. The generated pages under `docs/src/content/docs/` are gitignored.
+
 ## Current state
 
 The repo was generated on 2026-10-26 with `create-obsidian-plugin` (preset `all-in-one`, CSS, desktop and mobile, the unofficial API subset, no editor extensions). Its answers are in `.create-obsidian-plugin.json`, so re-running the generator in this folder updates every file not edited by hand. The first release, 1.0.0, was cut on 2026-11-04 with `minAppVersion` 1.15.0. The plugin was submitted to the community directory on 2026-11-05 and is listed at <https://community.obsidian.md/plugins/tag-notes>, so the README's `## Installation` opens on the listed form.

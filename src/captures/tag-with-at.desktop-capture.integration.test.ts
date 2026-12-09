@@ -94,9 +94,10 @@ beforeAll(async () => {
       const row = [...document.querySelectorAll('.tag-notes-tree-row')].find((el) => el.querySelector('.tag-notes-tag')?.textContent === 'Garden');
       return row?.querySelector('.tag-notes-counts')?.textContent ?? '';
     },
-    start({ app, pluginId }): void {
-      // Each note opens with its own `# H1`, so the inline title would print every name twice.
-      app.vault.setConfig('showInlineTitle', false);
+    async start({ app, lib: { useVaultConfig }, pluginId }): Promise<void> {
+      // Each note opens with its own `# H1`, so the inline title would print every name twice. The capture vault is
+      // Thrown away after the run, so the override is never restored.
+      await useVaultConfig({ values: { showInlineTitle: false } });
       app.workspace.rightSplit.collapse();
       for (const leaf of app.workspace.getLeavesOfType('file-explorer')) {
         leaf.detach();

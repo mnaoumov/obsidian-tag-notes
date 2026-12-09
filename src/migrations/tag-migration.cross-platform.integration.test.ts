@@ -6,14 +6,14 @@ import {
 
 it('previews, cancels and confirms a folder migration through the real command and respects Markdown link format', async () => {
   const result = await evalInObsidian({
-    async callback({ app, lib: { waitUntil }, obsidianModule: { parseYaml } }) {
+    async callback({ app, lib: { useVaultConfig, waitUntil }, obsidianModule: { parseYaml } }) {
       const timeoutInMilliseconds = 5000;
       await app.vault.createFolder('Migration');
       const source = await app.vault.create('Migration/Source.md', '---\ntags: [MigrationAlpha/MigrationBravo, MigrationCharlie/MigrationBravo]\nother: retained\n---\nSentence #MigrationAlpha/MigrationBravo.\n`#CodeOnly`\n');
       await app.vault.create('MigrationCharlie.md', 'Existing tag note');
       const excluded = await app.vault.create('MigrationExcluded.md', '#ExcludedTag');
       const original = await app.vault.read(source);
-      app.vault.setConfig('useMarkdownLinks', true);
+      const linkFormat = await useVaultConfig({ values: { useMarkdownLinks: true } });
       try {
         app.commands.executeCommandById('tag-notes:convert-tags');
         await waitUntil({ message: 'migration dialog', predicate: () => document.querySelector('.tag-notes-migration') !== null, timeoutInMilliseconds });
@@ -56,7 +56,7 @@ it('previews, cancels and confirms a folder migration through the real command a
         const properties: unknown = parseYaml(converted.slice(converted.indexOf('\n') + 1, converted.indexOf('\n---', 1)));
         return { childText, converted, excluded: await app.vault.read(excluded), properties, unchangedAfterCancel: isUnchangedAfterCancel, unchangedAtPreview: isUnchangedAtPreview };
       } finally {
-        app.vault.setConfig('useMarkdownLinks', false);
+        await linkFormat.restore();
       }
     }
   });

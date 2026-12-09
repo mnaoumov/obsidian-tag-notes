@@ -113,8 +113,9 @@ beforeAll(async () => {
         predicate: () => activeWindow.innerWidth === widthInPixels && activeWindow.innerHeight === heightInPixels
       });
 
-      // Each note opens with its own `# H1`, so the inline title would print every name twice.
-      app.vault.setConfig('showInlineTitle', false);
+      // Each note opens with its own `# H1`, so the inline title would print every name twice. The capture vault is
+      // Thrown away after the run, so the override is never restored.
+      await lib.useVaultConfig({ values: { showInlineTitle: false } });
       // No frame is about the right sidebar.
       app.workspace.rightSplit.collapse();
     },

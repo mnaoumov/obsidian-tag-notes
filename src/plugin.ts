@@ -170,6 +170,7 @@ export class Plugin extends PluginBase {
 
     this.addChild(
       new PluginSettingsTabComponent({
+        gitHubRepo: 'mnaoumov/obsidian-tag-notes',
         plugin: this,
         pluginSettingsTab: new PluginSettingsTab({
           plugin: this,

@@ -4,11 +4,13 @@ import { OpenBugReportCommandHandler } from '@mnaoumov/obsidian-lib/command-hand
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { UndoBulkOperationCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/undo-bulk-operation-command-handler';
 import { BulkOperationCommitComponent } from '@mnaoumov/obsidian-lib/components/bulk-operation-commit-component';
+import { CallbackMetadataCacheReadyComponent } from '@mnaoumov/obsidian-lib/components/metadata-cache-ready-component';
 import { PluginSettingsTabComponent } from '@mnaoumov/obsidian-lib/components/plugin-settings-tab-component';
 import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
 import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
+import { debounce } from 'obsidian';
 
 import type { TagNotesApi } from '../api.d.ts';
 
@@ -27,6 +29,8 @@ import {
 } from './tag-tree-view.ts';
 import { TagPicker } from './tagging/tag-picker.ts';
 import { TagSuggest } from './tagging/tag-suggest.ts';
+
+const REBUILD_DEBOUNCE_IN_MILLISECONDS = 100;
 
 export class Plugin extends PluginBase {
   private readonly tagIndex = new TagIndex({
@@ -174,8 +178,15 @@ export class Plugin extends PluginBase {
       })
     );
 
+    // Nothing is indexed until the metadata cache is ready: the first build runs once, from
+    // `CallbackMetadataCacheReadyComponent`, so Obsidian's initial indexing does not cost one whole-vault walk per note.
+    let isIndexReady = false;
     const rebuild = (): void => {
       this.indexSettings = Object.assign(new PluginSettings(), pluginSettingsComponent.settings);
+      if (!isIndexReady) {
+        return;
+      }
+
       this.tagIndex.rebuild();
       for (const block of this.queryBlocks) {
         block.refresh();
@@ -186,11 +197,26 @@ export class Plugin extends PluginBase {
         }
       }
     };
-    this.app.workspace.onLayoutReady(rebuild);
-    this.registerEvent(this.app.metadataCache.on('changed', rebuild));
-    this.registerEvent(this.app.metadataCache.on('deleted', rebuild));
-    this.registerEvent(this.app.metadataCache.on('resolved', rebuild));
-    this.registerEvent(this.app.vault.on('rename', rebuild));
+    // A burst of metadata events (a sync, a bulk rename, one edit's `changed` and `resolved`) costs one rebuild.
+    const scheduleRebuild = debounce(rebuild, REBUILD_DEBOUNCE_IN_MILLISECONDS);
+    function onMetadataEvent(): void {
+      if (isIndexReady) {
+        scheduleRebuild();
+      }
+    }
+    this.register(() => {
+      scheduleRebuild.cancel();
+    });
+    this.addChild(
+      new CallbackMetadataCacheReadyComponent(this.app, () => {
+        isIndexReady = true;
+        rebuild();
+      })
+    );
+    this.registerEvent(this.app.metadataCache.on('changed', onMetadataEvent));
+    this.registerEvent(this.app.metadataCache.on('deleted', onMetadataEvent));
+    this.registerEvent(this.app.metadataCache.on('resolved', onMetadataEvent));
+    this.registerEvent(this.app.vault.on('rename', onMetadataEvent));
     const saveRef = pluginSettingsComponent.on('saveSettings', rebuild);
     const loadRef = pluginSettingsComponent.on('loadSettings', rebuild);
     this.register(() => {

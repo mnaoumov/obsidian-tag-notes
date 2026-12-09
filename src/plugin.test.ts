@@ -11,8 +11,10 @@ import { PluginNoticeComponent } from '@mnaoumov/obsidian-lib/components/plugin-
 // eslint-disable-next-line import-x/no-namespace -- Spy on the real prompt without replacing the module.
 import * as prompts from '@mnaoumov/obsidian-lib/modals/prompt';
 import { findPluginApi } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
+import { sleep } from '@mnaoumov/typescript-lib/async';
 import { noop } from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
+import { waitForAllAsyncOperations } from '@mnaoumov/typescript-test-toolkit/async-operation-tracking';
 import { Plugin as ObsidianPlugin } from 'obsidian';
 import {
   App,
@@ -35,6 +37,7 @@ import { MigrationModal } from './migrations/migration-modal.ts';
 import { PluginSettingsComponent } from './plugin-settings-component.ts';
 import { Plugin } from './plugin.ts';
 import { BasesFilterModal } from './queries/bases-filter-modal.ts';
+import { TagIndex } from './tag-index.ts';
 import {
   TAG_TREE_VIEW_TYPE,
   TagTreeView
@@ -69,12 +72,13 @@ afterEach(() => {
 
 describe('TagNotes', () => {
   it('registers live query blocks, detaches unloaded blocks and opens the Bases picker', async () => {
-    const app = App.createConfigured__({ files: { 'Tags/Query.md': '' } });
+    const app = createReadyApp({ files: { 'Tags/Query.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     const host = PluginHost.fromOriginalType2__(plugin);
     const element = createDiv();
     const blocks: MarkdownRenderChild[] = [];
@@ -118,12 +122,13 @@ describe('TagNotes', () => {
     vi.unstubAllGlobals();
   });
   it('opens Tag this note only for a saved editor and reports selection errors', async () => {
-    const app = App.createConfigured__({ files: { 'Source.md': 'Text ', 'Tags/Alpha.md': '' } });
+    const app = createReadyApp({ files: { 'Source.md': 'Text ', 'Tags/Alpha.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     const host = PluginHost.fromOriginalType2__(plugin);
     const command = host.commands__.get('tag-this-note');
     const view = new MarkdownView(app.workspace.getLeaf(false));
@@ -146,12 +151,13 @@ describe('TagNotes', () => {
     });
   });
   it('opens the redundant tags check and reports its errors through the plugin notice component', async () => {
-    const app = App.createConfigured__({ files: { 'Note.md': '' } });
+    const app = createReadyApp({ files: { 'Note.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     const open = vi.spyOn(RedundantTagsModal.prototype, 'open').mockImplementation(noop);
     PluginHost.fromOriginalType2__(plugin).commands__.get('check-redundant-tags')?.callback?.();
     expect(open).toHaveBeenCalledOnce();
@@ -161,16 +167,17 @@ describe('TagNotes', () => {
     expect(plugin.api.getRedundantTags()).toEqual([]);
   });
   it('registers the report bug command', async () => {
-    const app = App.createConfigured__();
+    const app = createReadyApp();
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     expect(PluginHost.fromOriginalType2__(plugin).commands__.get('report-bug')).toBeDefined();
   });
   it('runs Convert tags through bulk-operation commits and offers their undo while the setting is on', async () => {
-    const app = App.createConfigured__();
+    const app = createReadyApp();
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const registerCommandHandlers = vi.spyOn(CommandHandlerComponent.prototype, 'registerCommandHandlers');
@@ -178,6 +185,7 @@ describe('TagNotes', () => {
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     const bulkOperationCommitComponent = addChild.mock.calls.map(([child]) => child).find((child) => child instanceof BulkOperationCommitComponent);
     const undoCommandHandler = registerCommandHandlers.mock.calls
       .flatMap(([getHandlers]) => getHandlers())
@@ -203,12 +211,13 @@ describe('TagNotes', () => {
     expect(runBulkOperation).toHaveBeenCalledWith(params);
   });
   it('registers and reuses the sidebar view, refreshes it on rebuild and handles an unavailable sidebar', async () => {
-    const app = App.createConfigured__({ files: { 'Tags/tag.md': '' } });
+    const app = createReadyApp({ files: { 'Tags/tag.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     const command = PluginHost.fromOriginalType2__(plugin).commands__.get('open-tag-tree');
     command?.callback?.();
     await vi.waitFor(() => {
@@ -267,7 +276,7 @@ describe('TagNotes', () => {
     });
   });
   it('reports hierarchy cycles through the plugin notice component', async () => {
-    const app = App.createConfigured__({ files: { 'Tags/a.md': '', 'Tags/b.md': '' } });
+    const app = createReadyApp({ files: { 'Tags/a.md': '', 'Tags/b.md': '' } });
     vi.spyOn(app.metadataCache, 'getFileCache').mockImplementation((file) => {
       const link = file.path === 'Tags/a.md' ? 'Tags/b' : 'Tags/a';
       return { frontmatter: { broader: [link] }, frontmatterLinks: [{ key: 'broader.0', link, original: link }] };
@@ -278,17 +287,19 @@ describe('TagNotes', () => {
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     expect(showNotice).toHaveBeenCalledWith('Tag hierarchy cycle ignored: Tags/b.md → Tags/a.md → Tags/b.md');
     plugin.unload();
     showNotice.mockRestore();
   });
   it('loads its index, settings and registered API and removes listeners on unload', async () => {
-    const app = App.createConfigured__({ files: { 'Tags/tag.md': '' } });
+    const app = createReadyApp({ files: { 'Tags/tag.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
     plugin.load();
     await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
     expect(plugin.api.getTagNotes().map((file) => file.path)).toEqual(['Tags/tag.md']);
     expect(findPluginApi<TagNotesApi>({ apiVersionRange: '^1', pluginId: 'tag-notes' })?.getTagNotes().length).toBe(1);
     const component = castTo<SettingsHost>(plugin).pluginSettingsComponent;
@@ -299,7 +310,85 @@ describe('TagNotes', () => {
     plugin.unload();
     expect(findPluginApi({ apiVersionRange: '^1', pluginId: 'tag-notes' })).toBeNull();
   });
+  it('builds nothing while the metadata cache indexes, then builds once when it is ready', async () => {
+    const app = App.createConfigured__({ files: { 'Tags/tag.md': '' } });
+    app.workspace.setLayoutReady__();
+    Object.assign(app.metadataCache, { initialized: false, isCacheClean: (): boolean => true });
+    const rebuild = vi.spyOn(TagIndex.prototype, 'rebuild');
+    const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
+    plugins.push(plugin);
+    const onload = vi.spyOn(plugin, 'onload');
+    plugin.load();
+    await onload.mock.results[0]?.value;
+    // The first build is still waiting for the metadata cache, so only the deferred layout-ready task is awaited.
+    await sleep({ milliseconds: 0 });
+    const file = app.vault.getFileByPath('Tags/tag.md');
+    if (!file) {
+      throw new Error('Tag missing');
+    }
+    for (let index = 0; index < 20; index++) {
+      app.metadataCache.trigger('changed', file, '', {});
+    }
+    app.metadataCache.trigger('resolved');
+    await sleep({ milliseconds: 300 });
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(plugin.api.getTagNotes()).toEqual([]);
+
+    Object.assign(app.metadataCache, { initialized: true });
+    app.metadataCache.trigger('finished');
+    await vi.waitFor(() => {
+      expect(rebuild).toHaveBeenCalledTimes(1);
+    });
+    expect(plugin.api.getTagNotes().map((tag) => tag.path)).toEqual(['Tags/tag.md']);
+  });
+  it('coalesces a burst of metadata events after the first build into one rebuild', async () => {
+    const app = createReadyApp({ files: { 'Tags/tag.md': '' } });
+    const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
+    plugins.push(plugin);
+    const onload = vi.spyOn(plugin, 'onload');
+    plugin.load();
+    await onload.mock.results[0]?.value;
+    await waitForFirstBuild();
+    const rebuild = vi.spyOn(TagIndex.prototype, 'rebuild');
+    const file = app.vault.getFileByPath('Tags/tag.md');
+    if (!file) {
+      throw new Error('Tag missing');
+    }
+    for (let index = 0; index < 20; index++) {
+      app.metadataCache.trigger('changed', file, '', {});
+    }
+    app.metadataCache.trigger('deleted', file, null);
+    app.metadataCache.trigger('resolved');
+    app.vault.trigger('rename', file, 'Tags/old.md');
+    expect(rebuild).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(rebuild).toHaveBeenCalledTimes(1);
+    });
+    await sleep({ milliseconds: 300 });
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    app.metadataCache.trigger('changed', file, '', {});
+    plugin.unload();
+    await sleep({ milliseconds: 300 });
+    expect(rebuild).toHaveBeenCalledTimes(1);
+  });
   it('extends the Obsidian Plugin class', () => {
     expect(Plugin.prototype).toBeInstanceOf(ObsidianPlugin);
   });
 });
+
+function createReadyApp(...arguments_: Parameters<typeof App.createConfigured__>): App {
+  const app = App.createConfigured__(...arguments_);
+  app.workspace.setLayoutReady__();
+  markMetadataCacheReady(app);
+  return app;
+}
+
+function markMetadataCacheReady(app: App): void {
+  Object.assign(app.metadataCache, { initialized: true, isCacheClean: (): boolean => true });
+}
+
+async function waitForFirstBuild(): Promise<void> {
+  // `LayoutReadyComponent` defers its handler by one task, and the metadata-cache wait is tracked async work after it.
+  await sleep({ milliseconds: 0 });
+  await waitForAllAsyncOperations();
+}

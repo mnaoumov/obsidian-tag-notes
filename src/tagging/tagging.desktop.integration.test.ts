@@ -40,10 +40,11 @@ it('offers tag notes by alias and tags through the editor', async () => {
 
 it('creates from the command and avoids duplicate property links across link formats', async () => {
   const result = await evalInObsidian({
-    async callback({ app, lib: { pressKey, waitUntil }, obsidianModule: { MarkdownView } }) {
+    async callback({ app, lib: { pressKey, useVaultConfig, waitUntil }, obsidianModule: { MarkdownView } }) {
       const source = await app.vault.create('SuggestCommandSource.md', 'Command text');
       await app.workspace.getLeaf(false).openFile(source);
-      app.vault.setConfig('useMarkdownLinks', true);
+      // Installing the second override below restores this one first, so `linkFormat` always holds the live one.
+      let linkFormat = await useVaultConfig({ values: { useMarkdownLinks: true } });
       const processFrontMatter = app.fileManager.processFrontMatter.bind(app.fileManager);
       let processed = 0;
       app.fileManager.processFrontMatter = async (...arguments_): Promise<void> => {
@@ -63,7 +64,7 @@ it('creates from the command and avoids duplicate property links across link for
         await pressKey({ key: 'Enter' });
         await waitUntil({ message: 'new tag linked', predicate: () => app.metadataCache.getFileCache(source)?.frontmatter?.['keywords'] !== undefined, timeoutInMilliseconds: 2500 });
         const first = await app.vault.read(source);
-        app.vault.setConfig('useMarkdownLinks', false);
+        linkFormat = await useVaultConfig({ values: { useMarkdownLinks: false } });
         const view = app.workspace.getActiveViewOfType(MarkdownView);
         if (!view) {
           throw new Error('Editor missing');
@@ -83,7 +84,7 @@ it('creates from the command and avoids duplicate property links across link for
         return { final: await app.vault.read(source), first, target: app.vault.getFileByPath('Tags/SuggestCreated.md')?.path };
       } finally {
         Object.assign(app.fileManager, { processFrontMatter });
-        app.vault.setConfig('useMarkdownLinks', false);
+        await linkFormat.restore();
       }
     }
   });

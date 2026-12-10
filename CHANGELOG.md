@@ -1,5 +1,29 @@
 # CHANGELOG
 
+## 1.2.0
+
+This release has 1 new feature, 1 improvement and 9 documentation changes. 12 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- **settings:** link the update notice straight to the repository changelog
+
+### Improved
+
+- build the tag index once the metadata cache is ready
+
+### Documentation
+
+- say properties, glossed as the YAML frontmatter, in UI and docs
+- say property, glossed as the YAML frontmatter, in the tag index note
+- rewrite the README to the four-audience skeleton
+- record the tag-with-at demo film
+- build the documentation site from the demo vault
+- **readme:** add the missing comma to the Debugging section
+- write the remaining command names as code
+- write bare command names as code
+- write command names as one code span
+
 ## 1.1.0
 
 This release has 6 new features, 1 fix and 3 documentation changes. 3 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

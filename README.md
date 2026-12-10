@@ -10,7 +10,7 @@ Makes every tag a note: tag a note by linking it, and keep the hierarchy, the ta
 
 <!-- markdownlint-enable MD033 -->
 
-- Tags that are notes: each can carry a description, aliases and properties, and renaming one renames the tag everywhere.
+- Tags that are notes: each can carry a description, aliases and properties (the YAML frontmatter at the top of the note), and renaming one renames the tag everywhere.
 - Type `@` in a note to choose or create a tag note, with no YAML typed by hand.
 - A tag tree with direct and subtree counts, built from each tag note's `broader` parents.
 - Your existing `#tags` converted into tag notes, after a preview of every change.

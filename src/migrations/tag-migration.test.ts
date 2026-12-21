@@ -336,7 +336,7 @@ it('leaves notes in excluded folders alone and never reuses one as a tag note', 
   const template = '---\ntags: [alpha, invalid tag]\n---\n#bravo\n';
   const app = App.createConfigured__({ files: { 'source.md': '#alpha', 'Templates/alpha.md': template, 'Templates/sub/bravo.md': '#bravo' } });
   const settings = new PluginSettings();
-  settings.excludedFolders = ['/Templates/'];
+  settings.excludedPaths = ['templates/'];
   const migration = new TagMigration({ app: app.asOriginalType__(), settings });
   const plan = await migration.preview('');
   expect(plan.notes.map((note) => note.file.path)).toEqual(['source.md']);

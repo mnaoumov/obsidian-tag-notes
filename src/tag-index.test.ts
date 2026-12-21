@@ -88,7 +88,7 @@ describe('TagIndex', () => {
   });
   it('never counts a note in an excluded folder as tagged, while a real note can still tag it', () => {
     const f = fixture();
-    f.settings.excludedFolders = ['Templates', 'Tags/Drafts/'];
+    f.settings.excludedPaths = ['Templates', 'Tags/Drafts/'];
     const tag = f.add('Tags/project.md');
     f.add('Tags/Drafts/unused.md');
     const template = f.add('Templates/project.md', { keywords: ['Tags/project'] });
@@ -100,7 +100,7 @@ describe('TagIndex', () => {
     expect(f.index.getTags(template)).toEqual([]);
     expect(f.index.isTagNote(template)).toBe(true);
     expect(f.index.getTagNotes().map((file) => file.path)).toEqual(['Tags/project.md', 'Templates/project.md']);
-    f.settings.excludedFolders = [];
+    f.settings.excludedPaths = [];
     f.index.rebuild();
     expect(f.index.getCounts(tag).direct).toBe(3);
   });

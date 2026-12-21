@@ -87,7 +87,7 @@ More: [Redundant tags](https://mnaoumov.dev/obsidian-tag-notes/guides/redundant-
 
 - [Documentation](https://mnaoumov.dev/obsidian-tag-notes/): the demo vault as a website, one guide per feature.
 - [Tag index](https://mnaoumov.dev/obsidian-tag-notes/guides/tag-index/): how a note's tags, a tag's parents and both counts are read, and how a cycle is handled.
-- [Settings](https://mnaoumov.dev/obsidian-tag-notes/guides/settings/): every setting by its `data.json` key, excluded folders, and undo with `git`.
+- [Settings](https://mnaoumov.dev/obsidian-tag-notes/guides/settings/): every setting by its `data.json` key, excluded paths, and undo with `git`.
 - [For plugin developers](https://github.com/mnaoumov/obsidian-tag-notes/blob/HEAD/docs/api.md): the read-only API declared in [api.d.ts](https://github.com/mnaoumov/obsidian-tag-notes/blob/HEAD/api.d.ts).
 - [Debugging](https://mnaoumov.dev/obsidian-lib/guides/debugging/): debug messages for this plugin (id: `tag-notes`) are hidden by default.
 - [Changelog](https://github.com/mnaoumov/obsidian-tag-notes/blob/HEAD/CHANGELOG.md) and [Contributing](https://github.com/mnaoumov/obsidian-tag-notes/blob/HEAD/CONTRIBUTING.md).

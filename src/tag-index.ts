@@ -15,7 +15,7 @@ import type {
 } from '../api.d.ts';
 import type { PluginSettings } from './plugin-settings.ts';
 
-import { isInExcludedFolder } from './excluded-folders.ts';
+import { createExcludedPathMatcher } from './excluded-paths.ts';
 
 interface TagIndexConstructorParams {
   readonly app: App;
@@ -119,10 +119,11 @@ export class TagIndex implements TagNotesApi {
     this.descendants.clear();
     const settings = this.settings();
     const folder = settings.tagFolderPath.replaceAll(/^\/+|\/+$/gu, '');
+    const isExcluded = createExcludedPathMatcher(settings.excludedPaths);
     const files = this.app.vault.getMarkdownFiles().sort(compareByPath);
     for (const file of files) {
-      // A note in an excluded folder (a template, say) is never a tagged note; a link from a real note still makes it a tag.
-      if (isInExcludedFolder(file.path, settings.excludedFolders)) {
+      // An excluded note (a template, say) is never a tagged note; a link from a real note still makes it a tag.
+      if (isExcluded(file.path)) {
         continue;
       }
       if (folder === '' || file.path.startsWith(`${folder}/`)) {

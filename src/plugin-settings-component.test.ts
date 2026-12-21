@@ -34,11 +34,11 @@ describe('PluginSettingsComponent', () => {
     expect(await component.setProperty('suggestTrigger', '')).toBeTruthy();
     expect(await component.setProperty('suggestTrigger', 'two words')).toBeTruthy();
     expect(await component.setProperty('suggestTrigger', '::')).toBe('');
-    for (const value of [['Templates', '../Outside'], ['./Templates'], [String.raw`C:\Templates`]]) {
-      expect(await component.setProperty('excludedFolders', value)).toBeTruthy();
+    for (const value of [['Templates', '/(/'], ['[unclosed']]) {
+      expect(await component.setProperty('excludedPaths', value)).toBeTruthy();
     }
-    expect(await component.setProperty('excludedFolders', ['Templates', 'Archive/Old'])).toBe('');
-    expect(component.settings.excludedFolders).toEqual(['Templates', 'Archive/Old']);
+    expect(await component.setProperty('excludedPaths', ['Templates', 'Archive/*/Old', '/^Daily\\//'])).toBe('');
+    expect(component.settings.excludedPaths).toEqual(['Templates', 'Archive/*/Old', '/^Daily\\//']);
   });
   it('takes its defaults from the PluginSettings class', async () => {
     const component = createComponent(undefined);
@@ -52,6 +52,21 @@ describe('PluginSettingsComponent', () => {
     const component = createComponent({ tagsPropertyName: 'topics' });
     await component.loadWithPromises();
     expect(component.settings.tagsPropertyName).toBe('topics');
+  });
+
+  it('moves a saved excludedFolders to excludedPaths, keeping each folder literal', async () => {
+    const component = createComponent({ excludedFolders: ['/Templates/', '[Archive]', ' / ', 1] });
+    await component.loadWithPromises();
+    expect(component.settings.excludedPaths).toEqual(['Templates', String.raw`\[Archive]`]);
+  });
+
+  it('keeps a saved excludedPaths over a leftover excludedFolders, and ignores a malformed one', async () => {
+    const both = createComponent({ excludedFolders: ['Old'], excludedPaths: ['New'] });
+    await both.loadWithPromises();
+    expect(both.settings.excludedPaths).toEqual(['New']);
+    const malformed = createComponent({ excludedFolders: 'Templates' });
+    await malformed.loadWithPromises();
+    expect(malformed.settings.excludedPaths).toEqual([]);
   });
 });
 

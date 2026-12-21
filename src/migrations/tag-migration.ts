@@ -19,7 +19,7 @@ import {
   parseFrontMatterTags
 } from 'obsidian';
 
-import { isInExcludedFolder } from '../excluded-folders.ts';
+import { createExcludedPathMatcher } from '../excluded-paths.ts';
 import { PluginSettings } from '../plugin-settings.ts';
 import { toPropertyValue } from '../property-values.ts';
 
@@ -176,9 +176,10 @@ export class TagMigration {
     const concepts = new Set<string>();
     const allConcepts = new Set<string>();
     const snapshots = new Map<TFile, MigrationSnapshot>();
-    // Notes in excluded folders (templates, say) keep their tags and are never reused as tag notes.
+    // Excluded notes (templates, say) keep their tags and are never reused as tag notes.
+    const isExcluded = createExcludedPathMatcher(this.settings.excludedPaths);
     const files = this.app.vault.getMarkdownFiles()
-      .filter((file) => !isInExcludedFolder(file.path, this.settings.excludedFolders))
+      .filter((file) => !isExcluded(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
     for (const file of files) {
       if (scope && !file.path.startsWith(`${scope}/`)) {

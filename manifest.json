@@ -1,7 +1,7 @@
 {
   "author": "mnaoumov",
   "authorUrl": "https://github.com/mnaoumov/",
-  "description": "Make every tag a note: tag a note by linking it, with a tag hierarchy, a tag tree with counts, subtree search and a migration from existing tags.",
+  "description": "Makes every tag a note: tag a note by linking it, and keep the hierarchy, the tag tree with counts and the suggestions that #tags give you.",
   "fundingUrl": "https://www.buymeacoffee.com/mnaoumov",
   "id": "tag-notes",
   "isDesktopOnly": false,

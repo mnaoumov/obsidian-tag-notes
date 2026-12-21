@@ -6,7 +6,7 @@ import { Platform } from 'obsidian';
 
 import type { PluginSettings } from './plugin-settings.ts';
 
-import { parseExcludedFolders } from './excluded-folders.ts';
+import { parseExcludedPaths } from './excluded-paths.ts';
 
 /**
  * The settings tab is declarative: return one definition per row from `getSettingDefinitionItems()` and
@@ -33,14 +33,20 @@ export class PluginSettingsTab extends PluginSettingsTabBase<PluginSettings> {
     );
     rows.push(
       this.settingEx({
-        desc: 'One folder per line. Notes there, such as templates, never count as tagged notes, and Convert tags leaves them alone.',
-        name: 'Excluded folders',
+        desc: createFragment((f) => {
+          f.appendText('One entry per line: a folder or note path (it and everything inside it), a glob such as ');
+          appendCodeBlock(f, '*.draft.md');
+          f.appendText(' or a regular expression such as ');
+          appendCodeBlock(f, '/^Daily\\//');
+          f.appendText(', all case-insensitive. Matching notes, such as templates, never count as tagged notes, and Convert tags leaves them alone.');
+        }),
+        name: 'Excluded paths',
         render: (setting) => {
           setting.addTextArea((textArea) => {
             this.bind({
-              componentToPluginSettingsValueConverter: parseExcludedFolders,
-              pluginSettingsToComponentValueConverter: (folders: readonly string[]) => folders.join('\n'),
-              propertyName: 'excludedFolders',
+              componentToPluginSettingsValueConverter: parseExcludedPaths,
+              pluginSettingsToComponentValueConverter: (entries: readonly string[]) => entries.join('\n'),
+              propertyName: 'excludedPaths',
               valueComponent: textArea
             });
           });

@@ -41,7 +41,7 @@ interface VisibleDefinition {
 }
 
 describe('PluginSettingsTab', () => {
-  it('renders the bound text settings and the excluded folders text area', async () => {
+  it('renders the bound text settings and the excluded paths text area', async () => {
     const app = App.createConfigured__();
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     const component = new PluginSettingsComponent({
@@ -49,7 +49,7 @@ describe('PluginSettingsTab', () => {
       pluginEventSource: new AsyncEvents<PluginEventMap>()
     });
     await component.loadWithPromises();
-    await component.setProperty('excludedFolders', ['Templates', 'Archive/Old']);
+    await component.setProperty('excludedPaths', ['Templates', 'Archive/Old']);
     const tab = new PluginSettingsTab({ plugin, pluginSettingsComponent: component });
     // This tests our declarative bindings; the library owns the binding implementation.
     vi.spyOn(castTo<BindingHost>(tab), 'bind').mockImplementation(({ pluginSettingsToComponentValueConverter, propertyName, valueComponent }) => {

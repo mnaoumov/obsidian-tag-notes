@@ -33,6 +33,8 @@ import { TagIndex } from '../tag-index.ts';
 import { TagPicker } from './tag-picker.ts';
 import { TagSuggest } from './tag-suggest.ts';
 
+const NULL_CHARACTER = '\u{0}';
+
 interface ApplyHost {
   readonly apply: (choice: TagChoice, insertion: TagInsertion) => Promise<void>;
 }
@@ -115,7 +117,7 @@ describe('tag selection', () => {
     expect(f.picker.choices('Tags/Bravo')).toHaveLength(1);
     expect(f.picker.choices('Alpha')).toEqual([f.choice]);
     expect(f.picker.choices('')).toHaveLength(2);
-    for (const name of ['a/b', '.', '..', 'con', 'aux.txt', 'New.', 'Bad\u{0}Name']) {
+    for (const name of ['a/b', '.', '..', 'con', 'aux.txt', 'New.', `Bad${NULL_CHARACTER}Name`]) {
       expect(f.picker.choices(name).every((choice) => choice.file !== null)).toBe(true);
     }
     expect(f.picker.choices('New')).toEqual([{ file: null, name: 'New' }]);

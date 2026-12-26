@@ -4,6 +4,8 @@ import {
   it
 } from 'vitest';
 
+import type { TagNotesApi } from '../../api.d.ts';
+
 it('offers tag notes by alias and tags through the editor', async () => {
   const result = await evalInObsidian({
     async callback({ app, lib: { pressKey, typeIntoEditor, waitUntil }, obsidianModule: { MarkdownView } }) {
@@ -41,6 +43,11 @@ it('offers tag notes by alias and tags through the editor', async () => {
 it('creates from the command and avoids duplicate property links across link formats', async () => {
   const result = await evalInObsidian({
     async callback({ app, lib: { pressKey, useVaultConfig, waitUntil }, obsidianModule: { MarkdownView } }) {
+      const plugin = app.plugins.getPlugin('tag-notes');
+      if (!plugin || !('api' in plugin)) {
+        throw new Error('Tag Notes API missing');
+      }
+      const api = plugin.api as TagNotesApi;
       const source = await app.vault.create('SuggestCommandSource.md', 'Command text');
       await app.workspace.getLeaf(false).openFile(source);
       // Installing the second override below restores this one first, so `linkFormat` always holds the live one.
@@ -65,6 +72,8 @@ it('creates from the command and avoids duplicate property links across link for
         await waitUntil({ message: 'new tag linked', predicate: () => app.metadataCache.getFileCache(source)?.frontmatter?.['keywords'] !== undefined, timeoutInMilliseconds: 2500 });
         const first = await app.vault.read(source);
         linkFormat = await useVaultConfig({ values: { useMarkdownLinks: false } });
+        // The index rebuild is debounced, and the picker reads the index once per input.
+        await waitUntil({ message: 'new tag indexed', predicate: () => api.getTagNotes().some((file) => file.path === 'Tags/SuggestCreated.md'), timeoutInMilliseconds: 2500 });
         const view = app.workspace.getActiveViewOfType(MarkdownView);
         if (!view) {
           throw new Error('Editor missing');

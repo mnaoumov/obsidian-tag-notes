@@ -216,7 +216,7 @@ export class Plugin extends PluginBase {
       new CallbackMetadataCacheReadyComponent(this.app, () => {
         isIndexReady = true;
         rebuild();
-      })
+      }, { pluginNoticeComponent: this.pluginNoticeComponent })
     );
     this.registerEvent(this.app.metadataCache.on('changed', onMetadataEvent));
     this.registerEvent(this.app.metadataCache.on('deleted', onMetadataEvent));

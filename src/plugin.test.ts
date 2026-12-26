@@ -71,6 +71,15 @@ afterEach(() => {
 });
 
 describe('TagNotes', () => {
+  it('shows the indexing notice while Obsidian indexes', async () => {
+    const showNoticeAfterDelay = vi.spyOn(PluginNoticeComponent.prototype, 'showNoticeAfterDelay');
+    const plugin = new Plugin(createReadyApp().asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
+    plugins.push(plugin);
+    await plugin.onload();
+    await waitForFirstBuild();
+    expect(showNoticeAfterDelay).toHaveBeenCalledOnce();
+  });
+
   it('registers live query blocks, detaches unloaded blocks and opens the Bases picker', async () => {
     const app = createReadyApp({ files: { 'Tags/Query.md': '' } });
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });

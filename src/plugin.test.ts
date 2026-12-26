@@ -166,7 +166,7 @@ describe('TagNotes', () => {
     expect(notice).toHaveBeenCalledWith('Error: Cannot open');
     expect(plugin.api.getRedundantTags()).toEqual([]);
   });
-  it('registers the report bug command', async () => {
+  it('registers the community commands', async () => {
     const app = createReadyApp();
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
@@ -175,6 +175,8 @@ describe('TagNotes', () => {
     await onload.mock.results[0]?.value;
     await waitForFirstBuild();
     expect(PluginHost.fromOriginalType2__(plugin).commands__.get('report-bug')).toBeDefined();
+    expect(PluginHost.fromOriginalType2__(plugin).commands__.get('request-feature')).toBeDefined();
+    expect(PluginHost.fromOriginalType2__(plugin).commands__.get('start-discussion')).toBeDefined();
   });
   it('runs Convert tags through bulk-operation commits and offers their undo while the setting is on', async () => {
     const app = createReadyApp();

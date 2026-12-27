@@ -33,6 +33,8 @@ it('previews, cancels and confirms a folder migration through the real command a
         await waitUntil({ message: 'migration preview', predicate: () => modal.textContent.includes('Tags/MigrationBravo (MigrationAlpha).md'), timeoutInMilliseconds });
         const isUnchangedAtPreview = await app.vault.read(source) === original && app.vault.getFileByPath('Tags/MigrationBravo (MigrationAlpha).md') === null;
         [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')?.click();
+        // On a phone a dialog slides out before it leaves the page, and the wait for the reopened one would find it.
+        await waitUntil({ message: 'cancelled dialog closed', predicate: () => document.querySelector('.tag-notes-migration') === null, timeoutInMilliseconds: 4000 });
         const isUnchangedAfterCancel = await app.vault.read(source) === original;
         app.commands.executeCommandById('tag-notes:convert-tags');
         await waitUntil({ message: 'migration reopened', predicate: () => document.querySelector('.tag-notes-migration') !== null, timeoutInMilliseconds });

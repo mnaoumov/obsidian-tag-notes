@@ -39,7 +39,7 @@ export class TagNotesBlock extends MarkdownRenderChild {
   public override onload(): void {
     this.registerDomEvent(this.containerEl, 'click', ($event) => {
       const target = $event.targetNode;
-      const link = target?.instanceOf(Element) ? target.closest<HTMLAnchorElement>('a.internal-link') : null;
+      const link = target && isElement(target) ? target.closest<HTMLAnchorElement>('a.internal-link') : null;
       const path = link?.dataset['href'];
       if (!path) {
         return;
@@ -80,6 +80,17 @@ export class TagNotesBlock extends MarkdownRenderChild {
       this.containerEl.createEl('p', { cls: 'tag-notes-query-error', text: `Invalid tag-notes query: ${String(error)}` });
     }
   }
+}
+
+/**
+ * Checks whether a node is an element. It reads the node type rather than `instanceof Element`, which before Obsidian
+ * `1.16.0` is false for a node from another window.
+ *
+ * @param node - The node to check.
+ * @returns Whether the node is an element.
+ */
+function isElement(node: Node): node is Element {
+  return node.nodeType === Node.ELEMENT_NODE;
 }
 
 function parseQuery(source: string): TagQuery {

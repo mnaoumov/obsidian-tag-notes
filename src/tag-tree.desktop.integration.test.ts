@@ -14,10 +14,16 @@ it('opens the tag tree command and shows distinct subtree counts and notes', asy
       await app.vault.create('Tags/TreeChild.md', '---\nbroader:\n  - "[[TreeParent]]"\n---\n');
       await app.vault.create('TreeNote.md', '---\nkeywords:\n  - "[[TreeParent]]"\n  - "[[TreeChild]]"\n---\n');
       app.commands.executeCommandById('tag-notes:open-tag-tree');
-      await waitUntil({ message: 'tag tree rendered', predicate: () => document.querySelector('.tag-notes-tree')?.textContent.includes('TreeParent') === true, timeoutInMilliseconds: 2500 });
-      const rows = [...document.querySelectorAll('.tag-notes-tree-row')];
-      const parent = rows.find((row) => row.querySelector('.tag-notes-tag')?.textContent === 'TreeParent');
-      const counts = parent?.querySelector('.tag-notes-counts')?.textContent;
+      function findParentRow(): Element | null {
+        return [...document.querySelectorAll('.tag-notes-tree-row')].find((row) => row.querySelector('.tag-notes-tag')?.textContent === 'TreeParent') ?? null;
+      }
+      function getCounts(): null | string {
+        return findParentRow()?.querySelector('.tag-notes-counts')?.textContent ?? null;
+      }
+      // The row appears as soon as its file does; the counts follow with the debounced index rebuild.
+      await waitUntil({ message: 'tag tree counts rendered', predicate: () => getCounts() === '1 / 1', timeoutInMilliseconds: 2500 });
+      const counts = getCounts();
+      const parent = findParentRow();
       parent?.querySelector<HTMLButtonElement>('.tag-notes-list')?.click();
       await waitUntil({ message: 'subtree note listed', predicate: () => document.querySelector('.tag-notes-results')?.textContent.includes('TreeNote') === true, timeoutInMilliseconds: 2500 });
       return { counts, notes: document.querySelectorAll('.tag-notes-results .tag-notes-note').length };

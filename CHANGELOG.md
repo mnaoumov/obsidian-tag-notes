@@ -1,5 +1,26 @@
 # CHANGELOG
 
+## 1.3.0
+
+This release has 4 new features, 2 fixes and 2 documentation changes. 8 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.
+
+### New
+
+- Add feedback after hitting preview in a conversion process ([#1](https://github.com/mnaoumov/obsidian-tag-notes/issues/1))
+- **notice:** say that the plugin waits for Obsidian indexing to finish
+- **commands:** add `Request a feature` and `Start a discussion`
+- **settings:** match excluded paths with PathSettings
+
+### Fixed
+
+- **settings:** never save the defaults over settings that could not be read
+- **manifest:** give manifest.json the README's one-line description
+
+### Documentation
+
+- **agents:** say that a CI release runs both integration suites
+- add .env.example with every key of .env
+
 ## 1.2.0
 
 This release has 1 new feature, 1 improvement and 9 documentation changes. 12 maintenance commits (tests, build, CI, refactoring, dependencies) are not listed.

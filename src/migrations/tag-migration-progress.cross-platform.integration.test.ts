@@ -52,10 +52,23 @@ it('paints a moving progress bar while the preview reads the notes, and removes 
         }
       }
       requestAnimationFrame(sample);
-      // These are plugin-owned click handlers with no trusted-input gate; this also runs on Android.
-      [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click();
-      await waitUntil({ message: 'migration preview', predicate: () => modal.textContent.includes('Tags/ProgressTag.md'), timeoutInMilliseconds: 15_000 });
-      isWatching = false;
+      // Each read takes at least one frame, as on slow storage, so how many frames see the bar does not depend on how busy the machine is.
+      const readNote = app.vault.read.bind(app.vault);
+      app.vault.read = async (file): Promise<string> => {
+        await new Promise((resolve) => {
+          requestAnimationFrame(resolve);
+        });
+        return await readNote(file);
+      };
+      try {
+        // These are plugin-owned click handlers with no trusted-input gate; this also runs on Android.
+        [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click();
+        await waitUntil({ message: 'migration preview', predicate: () => modal.textContent.includes('Tags/ProgressTag.md'), timeoutInMilliseconds: 15_000 });
+      } finally {
+        isWatching = false;
+        // The original sits on the prototype, so dropping the own property restores it.
+        Reflect.deleteProperty(app.vault, 'read');
+      }
       const isBarGone = modal.querySelector(':scope .tag-notes-migration-progress progress') === null;
       [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Cancel')?.click();
       await waitUntil({ message: 'cancelled dialog closed', predicate: () => document.querySelector('.tag-notes-migration') === null, timeoutInMilliseconds: 4000 });

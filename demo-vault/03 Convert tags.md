@@ -20,6 +20,8 @@ Manual equivalent: set **Tags property** to `keywords`, **Parent property** to `
 3. Select **Preview**. Review every note to update and every new or reused tag note. Cancel now to leave the vault unchanged.
 4. Select **Convert**. Inspect Source's `keywords` and the new tag notes' `broader` properties.
 
+In a large vault a preview takes a while, because it reads every note in the folder. A progress bar counts the notes read so far, and again the notes updated once you select **Convert**. Changing the folder or closing the dialog stops a preview that is still running.
+
 ## Convert one tag
 
 Right-click a tag to convert just that tag and the tags under it. Every other tag stays as it is, in the note body and in the core `tags` property.

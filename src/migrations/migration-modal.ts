@@ -11,6 +11,7 @@ import {
 } from 'obsidian';
 
 import type { PluginSettings } from '../plugin-settings.ts';
+import type { TagMigrationProgressListener } from './tag-migration.ts';
 
 import { TagMigration } from './tag-migration.ts';
 
@@ -41,6 +42,7 @@ interface MigrationModalConstructorParams {
 export class MigrationModal extends Modal {
   private isBusy = false;
   private readonly migration: TagMigration;
+  private previewAbortController = new AbortController();
   private readonly runBulkOperation: RunBulkOperation;
   private readonly showNotice: (message: string) => void;
   private readonly tag: null | string;
@@ -51,6 +53,11 @@ export class MigrationModal extends Modal {
     this.runBulkOperation = params.runBulkOperation;
     this.showNotice = params.showNotice;
     this.tag = params.tag ?? null;
+  }
+
+  public override onClose(): void {
+    super.onClose();
+    this.previewAbortController.abort();
   }
 
   public override onOpen(): void {
@@ -64,12 +71,14 @@ export class MigrationModal extends Modal {
     });
     let folder = '';
     let tagNote: null | TFile = null;
-    let version = 0;
     const results = this.contentEl.createDiv({ cls: 'tag-notes-migration-preview' });
-    function reset(): void {
-      version++;
+    // Kept apart from the results, so changing the folder while a conversion runs does not hide its progress.
+    const progress = this.contentEl.createDiv({ cls: 'tag-notes-migration-progress' });
+    const reset = (): void => {
+      this.previewAbortController.abort();
+      this.previewAbortController = new AbortController();
       results.empty();
-    }
+    };
     if (tag !== null) {
       const tagNoteSetting = new Setting(this.contentEl).setName('Tag note');
 
@@ -113,9 +122,18 @@ export class MigrationModal extends Modal {
       button.setButtonText('Preview').onClick(() => {
         this.run(async () => {
           results.empty();
-          const previewVersion = version;
-          const plan = await this.migration.preview(folder, tag === null ? {} : { tag, tagNote });
-          if (version !== previewVersion) {
+          const { signal } = this.previewAbortController;
+          const plan = await withProgressBar(progress, 'Reading notes', async (onProgress) => {
+            try {
+              return await this.migration.preview(folder, { abortSignal: signal, onProgress, ...(tag !== null && { tag, tagNote }) });
+            } catch (error) {
+              if (signal.aborted) {
+                return null;
+              }
+              throw error;
+            }
+          });
+          if (!plan || signal.aborted) {
             return;
           }
           results.createEl('h3', { text: `${countOf(plan.notes.length, 'tagged note')}; ${countOf(plan.tags.filter((entry) => !entry.existing).length, 'new tag note')}` });
@@ -144,10 +162,11 @@ export class MigrationModal extends Modal {
               this.run(async () => {
                 convert.setDisabled(true);
                 const subject = plan.tag === null ? 'tags' : `#${plan.tag}`;
-                await this.runBulkOperation({
-                  operation: () => this.migration.apply(plan),
-                  summary: `Convert ${subject} in ${plan.scope || 'entire vault'}`
-                });
+                await withProgressBar(progress, 'Converting', (onProgress) =>
+                  this.runBulkOperation({
+                    operation: () => this.migration.apply(plan, onProgress),
+                    summary: `Convert ${subject} in ${plan.scope || 'entire vault'}`
+                  }));
                 this.showNotice(`Converted ${subject}. Updated notes: ${String(plan.notes.length)}.`);
                 this.close();
               });
@@ -181,4 +200,28 @@ export class MigrationModal extends Modal {
 
 function countOf(count: number, noun: string): string {
   return `${String(count)} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+/**
+ * Shows a progress bar while an action runs. The bar is indeterminate until the action reports its first step.
+ *
+ * @param containerEl - The element that holds the bar, emptied when the action settles.
+ * @param label - The text shown before the first report.
+ * @param action - The action, given the listener to report to.
+ * @returns The action's result.
+ */
+async function withProgressBar<T>(containerEl: HTMLElement, label: string, action: (onProgress: TagMigrationProgressListener) => Promise<T>): Promise<T> {
+  containerEl.empty();
+  const labelEl = containerEl.createDiv({ text: label });
+  const barEl = containerEl.createEl('progress', { attr: { 'aria-label': label } });
+  try {
+    return await action(({ done, step, total }) => {
+      labelEl.setText(`${step}: ${String(done)} of ${String(total)}`);
+      barEl.setAttribute('aria-label', step);
+      barEl.max = total;
+      barEl.value = done;
+    });
+  } finally {
+    containerEl.empty();
+  }
 }

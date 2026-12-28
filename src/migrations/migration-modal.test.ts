@@ -217,3 +217,77 @@ it('discards a preview if the folder changes while it is still being built', asy
   expect(modal.contentEl.querySelector('.tag-notes-migration-preview')?.textContent).toBe('');
   expect([...modal.contentEl.querySelectorAll('button')].some((button) => button.textContent === 'Convert')).toBe(false);
 });
+
+it('shows the progress of the preview and of the conversion, and removes the bar once each ends', async () => {
+  const app = App.createConfigured__({ files: { 'alpha.md': '#alpha', 'bravo.md': '#bravo' } });
+  const modal = new MigrationModal({ app: app.asOriginalType__(), runBulkOperation: passThrough, settings: new PluginSettings(), showNotice: vi.fn() });
+  modal.onOpen();
+  const progress = modal.contentEl.querySelector<HTMLElement>('.tag-notes-migration-progress');
+  if (!progress) {
+    throw new Error('Missing progress');
+  }
+  const seen: string[] = [];
+  function record(): void {
+    const bar = progress?.querySelector('progress');
+    seen.push(`${progress?.textContent ?? ''} [${String(bar?.value)}/${String(bar?.max)}]`);
+  }
+  const { apply, preview } = TagMigration.prototype;
+  vi.spyOn(TagMigration.prototype, 'preview').mockImplementation(function previewRecorded(this: TagMigration, folder, options) {
+    return preview.call(this, folder, {
+      ...options,
+      onProgress: (report) => {
+        options?.onProgress?.(report);
+        record();
+      }
+    });
+  });
+  vi.spyOn(TagMigration.prototype, 'apply').mockImplementation(function applyRecorded(this: TagMigration, plan, onProgress) {
+    return apply.call(this, plan, (report) => {
+      onProgress?.(report);
+      record();
+    });
+  });
+  click(modal, 'Preview');
+  expect(progress.querySelector('progress')).not.toBeNull();
+  await vi.waitFor(() => {
+    expect(modal.contentEl.textContent).toContain('Tag mapping');
+  });
+  expect(seen.slice(0, 3)).toEqual(['Reading notes: 0 of 2 [0/2]', 'Reading notes: 1 of 2 [1/2]', 'Reading notes: 2 of 2 [2/2]']);
+  expect(progress.childElementCount).toBe(0);
+  seen.length = 0;
+  click(modal, 'Convert');
+  expect(progress.querySelector('progress')).not.toBeNull();
+  await vi.waitFor(() => {
+    expect(castTo<ModalHost>(modal).isBusy).toBe(false);
+  });
+  expect(seen).toContain('Checking notes: 1 of 2 [1/2]');
+  expect(seen).toContain('Preparing tag notes: 1 of 2 [1/2]');
+  expect(seen.at(-1)).toMatch(/^Updating notes: (?<total>\d+) of \k<total> /u);
+  expect(progress.childElementCount).toBe(0);
+});
+
+it('stops reading notes, without a notice, when the folder changes or the dialog closes during a preview', async () => {
+  const app = App.createConfigured__({ files: { 'alpha.md': '#alpha', 'bravo.md': '#bravo', 'charlie.md': '#charlie' } });
+  const showNotice = vi.fn();
+  const modal = new MigrationModal({ app: app.asOriginalType__(), runBulkOperation: passThrough, settings: new PluginSettings(), showNotice });
+  modal.onOpen();
+  const read = vi.spyOn(app.vault, 'read');
+  const input = modal.contentEl.querySelector('input');
+  if (!input) {
+    throw new Error('Missing scope');
+  }
+  click(modal, 'Preview');
+  input.dispatchEvent(new Event('input'));
+  await vi.waitFor(() => {
+    expect(castTo<ModalHost>(modal).isBusy).toBe(false);
+  });
+  expect(read).toHaveBeenCalledTimes(1);
+  click(modal, 'Preview');
+  modal.onClose();
+  await vi.waitFor(() => {
+    expect(castTo<ModalHost>(modal).isBusy).toBe(false);
+  });
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(modal.contentEl.querySelector('.tag-notes-migration-preview')?.textContent).toBe('');
+  expect(showNotice).not.toHaveBeenCalled();
+});

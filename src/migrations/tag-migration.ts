@@ -24,9 +24,14 @@ import { PluginSettings } from '../plugin-settings.ts';
 import { toPropertyValue } from '../property-values.ts';
 
 /**
- * Narrows a preview to one tag.
+ * Narrows a preview to one tag, follows its progress and stops it.
  */
 export interface TagMigrationPreviewOptions {
+  /**
+   * Stops the preview before its next note when aborted. The preview then rejects with the abort reason.
+   */
+  readonly abortSignal?: AbortSignal;
+  readonly onProgress?: TagMigrationProgressListener;
   /**
    * The tag to convert, with or without its `#`. Tags under it convert too; other tags stay as they are.
    */
@@ -36,6 +41,26 @@ export interface TagMigrationPreviewOptions {
    */
   readonly tagNote?: null | TFile;
 }
+
+/**
+ * How far a preview or a conversion has got in its current step.
+ */
+export interface TagMigrationProgress {
+  /**
+   * How many items of the step are finished.
+   */
+  readonly done: number;
+  /**
+   * What the step does, such as `Reading notes`.
+   */
+  readonly step: string;
+  readonly total: number;
+}
+
+/**
+ * Receives the progress of a preview or a conversion, once before each item and once after the last one.
+ */
+export type TagMigrationProgressListener = (progress: TagMigrationProgress) => void;
 
 interface MigrationNote {
   readonly content: string;
@@ -105,11 +130,11 @@ export class TagMigration {
     this.settings = Object.assign(new PluginSettings(), params.settings);
   }
 
-  public async apply(plan: MigrationPlan): Promise<void> {
+  public async apply(plan: MigrationPlan, onProgress?: TagMigrationProgressListener): Promise<void> {
     if (this.appliedPlans.has(plan)) {
       throw new Error('This preview has already been applied. Open a new preview.');
     }
-    for (const [file, snapshot] of plan.snapshots) {
+    for (const [file, snapshot] of withProgress(plan.snapshots, 'Checking notes', onProgress)) {
       if (file.path !== snapshot.path || this.app.vault.getFileByPath(file.path) !== file || await this.app.vault.read(file) !== snapshot.content) {
         throw new Error(`${file.path} changed since the preview. Open a new preview.`);
       }
@@ -120,11 +145,11 @@ export class TagMigration {
       }
     }
     this.appliedPlans.add(plan);
-    const targets = await this.createTargets(plan);
+    const targets = await this.createTargets(plan, onProgress);
     const notes = new Map(plan.notes.map((note) => [note.file, note]));
     const tags = new Map(plan.tags.map((tag) => [this.getTarget(targets, tag.tag), tag]));
     const affected = new Set([...notes.keys(), ...tags.keys()]);
-    for (const file of affected) {
+    for (const file of withProgress(affected, 'Updating notes', onProgress)) {
       const note = notes.get(file);
       const tag = tags.get(file);
       const before = plan.snapshots.get(file)?.content ?? '';
@@ -181,10 +206,9 @@ export class TagMigration {
     const files = this.app.vault.getMarkdownFiles()
       .filter((file) => !isExcluded(file.path))
       .sort((a, b) => a.path.localeCompare(b.path));
-    for (const file of files) {
-      if (scope && !file.path.startsWith(`${scope}/`)) {
-        continue;
-      }
+    const scopedFiles = files.filter((file) => !scope || file.path.startsWith(`${scope}/`));
+    for (const file of withProgress(scopedFiles, 'Reading notes', options.onProgress)) {
+      options.abortSignal?.throwIfAborted();
       const { allTags, ...note } = await this.readNote(file, scopedTag);
       for (const tag of allTags) {
         addConcepts(allConcepts, tag);
@@ -202,7 +226,8 @@ export class TagMigration {
       snapshots.set(file, { content: note.content, path: file.path });
     }
     const tags = this.mapTags({ allConcepts, concepts, files, scopedTag, tagNote });
-    for (const tag of tags) {
+    for (const tag of withProgress(tags, 'Checking tag notes', options.onProgress)) {
+      options.abortSignal?.throwIfAborted();
       if (!tag.existing) {
         continue;
       }
@@ -234,10 +259,10 @@ export class TagMigration {
     return content;
   }
 
-  private async createTargets(plan: MigrationPlan): Promise<Map<string, TFile>> {
+  private async createTargets(plan: MigrationPlan, onProgress: TagMigrationProgressListener | undefined): Promise<Map<string, TFile>> {
     const targets = new Map<string, TFile>();
     // Create all targets before asking core to generate links, including relative Markdown links.
-    for (const tag of plan.tags) {
+    for (const tag of withProgress(plan.tags, 'Preparing tag notes', onProgress)) {
       let file = tag.existing;
       if (!file) {
         const folder = tag.path.includes('/') ? tag.path.slice(0, tag.path.lastIndexOf('/')) : '';
@@ -384,4 +409,16 @@ function findExistingTagNote(files: readonly TFile[], name: string, path: string
     throw new Error(`Several existing notes match #${tag}. Give the intended tag note a unique name before converting.`);
   }
   return existing;
+}
+
+function* withProgress<T>(items: Iterable<T>, step: string, onProgress: TagMigrationProgressListener | undefined): Generator<T, void> {
+  const all = [...items];
+  const total = all.length;
+  for (const [done, item] of all.entries()) {
+    onProgress?.({ done, step, total });
+    yield item;
+  }
+  if (total > 0) {
+    onProgress?.({ done: total, step, total });
+  }
 }

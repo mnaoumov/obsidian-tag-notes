@@ -1,11 +1,24 @@
 import { evalInObsidian } from 'obsidian-integration-testing';
 import {
+  afterAll,
   expect,
   it
 } from 'vitest';
 
 const BATCH_SIZE = 20;
 const NOTE_COUNT = 60;
+
+// The other suites share this vault, and a whole-vault preview of theirs would read all these notes too.
+afterAll(async () => {
+  await evalInObsidian({
+    async callback({ app }) {
+      const folder = app.vault.getFolderByPath('Progress');
+      if (folder) {
+        await app.fileManager.trashFile(folder);
+      }
+    }
+  });
+});
 
 it('paints a moving progress bar while the preview reads the notes, and removes it with the result', async () => {
   // Written in batches: a phone writes slowly, and one call may take 30 seconds at most.

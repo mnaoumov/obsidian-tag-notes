@@ -33,7 +33,8 @@ it('converts only the tag under the editor caret from its context menu, after a 
           throw new Error('Missing dialog');
         }
         [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Preview')?.click();
-        await waitUntil({ message: 'scoped preview', predicate: () => [...modal.querySelectorAll('button')].some((button) => button.textContent === 'Convert'), timeoutInMilliseconds });
+        // The preview reads every note in the vault, which can take an Android emulator several seconds.
+        await waitUntil({ message: 'scoped preview', predicate: () => [...modal.querySelectorAll('button')].some((button) => button.textContent === 'Convert'), timeoutInMilliseconds: 10_000 });
         const previewText = modal.textContent;
         [...modal.querySelectorAll('button')].find((button) => button.textContent === 'Convert')?.click();
         await waitUntil({ message: 'scoped conversion', predicate: () => document.querySelector('.tag-notes-migration') === null, timeoutInMilliseconds });

@@ -58,7 +58,7 @@
     "eslint-plugin-tsdoc": {
       "minimatch": "^11.0.5"
     },
-    "glob": "^15.0.17",
+    "glob": "^15.0.20",
     "katex": "^0.19.4",
     "parse5": "^8.1.1",
     "typescript": "$typescript"

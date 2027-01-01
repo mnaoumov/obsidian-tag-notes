@@ -80,8 +80,8 @@ it('copies the selected tag subtree through the real command picker and filters 
           throw new Error('Choice missing');
         }
         await clickElement({ element: choice });
-        await waitUntil({ message: 'Bases copy notice', predicate: () => document.querySelector('.notice')?.textContent.includes('Bases') === true, timeoutInMilliseconds: 2500 });
-        const notice = document.querySelector('.notice')?.textContent;
+        await waitUntil({ message: 'Bases copy notice', predicate: () => findNotice() !== null, timeoutInMilliseconds: 2500 });
+        const notice = findNotice();
         if (notice?.includes('Could not copy')) {
           throw new Error(notice);
         }
@@ -94,6 +94,11 @@ it('copies the selected tag subtree through the real command picker and filters 
         return { content: leaf.view.containerEl.textContent, text: copied, writtenTexts: [...clipboard.writtenTexts] };
       } finally {
         clipboard.restore();
+      }
+
+      // Another test may have left a notice of its own on screen.
+      function findNotice(): null | string {
+        return [...document.querySelectorAll('.notice')].map((element) => element.textContent).find((text) => text.includes('Bases')) ?? null;
       }
     }
   });

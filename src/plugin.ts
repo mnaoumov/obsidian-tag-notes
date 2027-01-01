@@ -235,6 +235,7 @@ export class Plugin extends PluginBase {
     // Obsidian resolves a note's links again when a file they name appears, moves or goes, and a plugin that adds
     // Frontmatter links announces them with this event.
     this.registerEvent(this.app.metadataCache.on('resolve', onFileEvent));
+    this.registerEvent(this.app.vault.on('create', onFileEvent));
     this.registerEvent(this.app.vault.on('rename', onFileEvent));
     const saveRef = pluginSettingsComponent.on('saveSettings', rebuild);
     const loadRef = pluginSettingsComponent.on('loadSettings', rebuild);

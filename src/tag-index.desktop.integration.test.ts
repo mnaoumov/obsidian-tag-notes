@@ -195,6 +195,28 @@ describe('Tag index in Obsidian', () => {
     expect(result).toEqual({ initialTags: [], mismatches: [], rootCounts: { direct: 0, withDescendants: 1 } });
   });
 
+  it('drops a tag from a note when a file that is not a note takes over its link by the exact name', async () => {
+    const result = await evalInObsidian({
+      async callback({ app, lib: { waitUntil } }) {
+        const plugin = app.plugins.getPlugin('tag-notes');
+        if (!plugin || !('api' in plugin)) {
+          throw new Error('Tag Notes API missing');
+        }
+        const api = plugin.api as TagNotesApi;
+        if (!app.vault.getFolderByPath('Tags')) {
+          await app.vault.createFolder('Tags');
+        }
+        const tag = await app.vault.create('Tags/Takeover.js.md', '');
+        const note = await app.vault.create('Takeover.md', '---\nkeywords: "[[Takeover.js]]"\n---\n');
+        await waitUntil({ message: 'dotted tag resolved', predicate: () => api.getTags(note).includes(tag) });
+        await app.vault.create('Takeover.js', '');
+        await waitUntil({ message: 'the script took over the link', predicate: () => api.getTags(note).length === 0 });
+        return api.getCounts(tag);
+      }
+    });
+    expect(result).toEqual({ direct: 0, withDescendants: 0 });
+  });
+
   it('breaks a real hierarchy cycle without rewriting frontmatter', async () => {
     const result = await evalInObsidian({
       async callback({ app, lib: { waitUntil } }) {

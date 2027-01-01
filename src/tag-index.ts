@@ -5,7 +5,10 @@ import type {
 } from 'obsidian';
 
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
-import { parseLinktext } from 'obsidian';
+import {
+  parseLinktext,
+  TExternalFile
+} from 'obsidian';
 
 import type {
   RedundantTag,
@@ -194,7 +197,8 @@ export class TagIndex implements TagNotesApi {
     const files = new Set(this.invalidatedFiles);
     for (const file of this.invalidatedFiles) {
       const oldPath = (this.indexedNotes.get(file) ?? MISSING_NOTE).path;
-      const newPath = this.checkIndexable(file) ? file.path : MISSING_NOTE.path;
+      // A file that is not a note counts too: the link `[[Node.js]]` leads to a file `Node.js` before a note `Node.js.md`.
+      const newPath = this.checkInVault(file) ? file.path : MISSING_NOTE.path;
       if (oldPath === newPath) {
         continue;
       }
@@ -209,7 +213,7 @@ export class TagIndex implements TagNotesApi {
 
     let isChanged = false;
     for (const file of files) {
-      if (this.indexNote(file, this.checkIndexable(file) ? this.readNote(file) : null)) {
+      if (this.indexNote(file, file.extension === 'md' && this.checkInVault(file) ? this.readNote(file) : null)) {
         isChanged = true;
       }
     }
@@ -220,8 +224,15 @@ export class TagIndex implements TagNotesApi {
     return isChanged;
   }
 
-  private checkIndexable(file: TFile): boolean {
-    return file.extension === 'md' && this.app.vault.getFileByPath(file.path) === file;
+  /**
+  Checks whether a file still exists in the vault. A file opened from outside the vault fires the same events and is
+  found by its path as well.
+
+  @param file - The file.
+  @returns Whether the file is in the vault.
+  */
+  private checkInVault(file: TFile): boolean {
+    return !(file instanceof TExternalFile) && this.app.vault.getFileByPath(file.path) === file;
   }
 
   private collect(tag: TFile, edges: Map<TFile, Set<TFile>>): Set<TFile> {

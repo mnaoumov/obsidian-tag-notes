@@ -368,6 +368,7 @@ describe('TagNotes', () => {
     app.metadataCache.trigger('deleted', file, null);
     app.metadataCache.trigger('resolve', file);
     app.vault.trigger('rename', file, 'Tags/old.md');
+    app.vault.trigger('create', file);
     expect(didUpdate).not.toHaveBeenCalled();
     await vi.waitFor(() => {
       expect(didUpdate).toHaveBeenCalledTimes(1);

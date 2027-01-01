@@ -7,6 +7,7 @@ import type {
 
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
 import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
+import { TExternalFile } from 'obsidian';
 import {
   describe,
   expect,
@@ -37,7 +38,7 @@ class TestVault {
   public readonly files: TFile[] = [];
   private readonly caches = new Map<TFile, CachedMetadata>();
   public readonly getFileCache = vi.fn((file: TFile): CachedMetadata | null => this.caches.get(file) ?? null);
-  public readonly getMarkdownFiles = vi.fn((): TFile[] => [...this.files]);
+  public readonly getMarkdownFiles = vi.fn((): TFile[] => this.files.filter((file) => file.extension === 'md'));
   public readonly settings = new PluginSettings();
   private readonly app: App;
   private readonly filesByName = new Map<string, Set<TFile>>();
@@ -58,9 +59,19 @@ class TestVault {
   }
 
   public add(path: string, properties: Record<string, string[]> = {}): TFile {
-    const file = castTo<TFile>({ extension: 'md', path });
+    const file = castTo<TFile>({ extension: path.slice(path.lastIndexOf('.') + 1), path });
     this.files.push(file);
     this.link(file);
+    this.edit(file, properties);
+    return file;
+  }
+
+  /**
+  Opens a file from outside the vault, which Obsidian finds by its path but does not list.
+  */
+  public addExternal(path: string, properties: Record<string, string[]>): TFile {
+    const file = castTo<TFile>(Object.assign(castTo<object>(Object.create(TExternalFile.prototype)), { extension: 'md', path }));
+    this.filesByPath.set(path, file);
     this.edit(file, properties);
     return file;
   }
@@ -119,6 +130,10 @@ class TestVault {
   }
 
   private resolve(path: string): null | TFile {
+    const [exactFile] = this.filesByName.get(getName(path)) ?? [];
+    if (exactFile) {
+      return exactFile;
+    }
     const candidates = [...(this.filesByName.get(getName(`${path}.md`)) ?? [])];
     const suffix = `${path}.md`.toLowerCase();
     return candidates.find((file) => file.path.toLowerCase() === suffix)
@@ -301,6 +316,34 @@ describe('TagIndex.update', () => {
     index.invalidate(near);
     index.update();
     expect(index.getTags(note)).toEqual([later]);
+  });
+
+  it('notices a file that is not a note and takes over a link by its exact name', () => {
+    const vault = new TestVault();
+    const tag = vault.add('Tags/Node.js.md');
+    const note = vault.add('note.md', { keywords: ['Node.js'] });
+    const script = vault.add('script.js');
+    const index = vault.createIndex();
+    index.rebuild();
+    expect(index.getTags(note)).toEqual([tag]);
+    vault.rename(script, 'Node.js');
+    index.invalidate(script);
+    expect(index.update()).toBe(true);
+    expect(index.getTags(note)).toEqual([]);
+    expect(index.isTagNote(script)).toBe(false);
+  });
+
+  it('never indexes a file opened from outside the vault', () => {
+    const vault = new TestVault();
+    vault.settings.tagFolderPath = '';
+    const tag = vault.add('tag.md');
+    const index = vault.createIndex();
+    index.rebuild();
+    const external = vault.addExternal('file:///C:/Other/note.md', { keywords: ['tag'] });
+    index.invalidate(external);
+    expect(index.update()).toBe(false);
+    expect(index.getTags(external)).toEqual([]);
+    expect(index.getTagNotes()).toEqual([tag]);
   });
 
   it('accepts a link to a note whose own event has not come yet, and a file that is not a note', () => {

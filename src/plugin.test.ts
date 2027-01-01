@@ -14,6 +14,7 @@ import { findPluginApi } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
 import { sleep } from '@mnaoumov/typescript-lib/async';
 import { noop } from '@mnaoumov/typescript-lib/function';
 import { castTo } from '@mnaoumov/typescript-lib/object-utils';
+import { ensureNonNullable } from '@mnaoumov/typescript-lib/type-guards';
 import { waitForAllAsyncOperations } from '@mnaoumov/typescript-test-toolkit/async-operation-tracking';
 import { Plugin as ObsidianPlugin } from 'obsidian';
 import {
@@ -37,6 +38,7 @@ import { MigrationModal } from './migrations/migration-modal.ts';
 import { PluginSettingsComponent } from './plugin-settings-component.ts';
 import { Plugin } from './plugin.ts';
 import { BasesFilterModal } from './queries/bases-filter-modal.ts';
+import { TagNotesBlock } from './queries/tag-notes-block.ts';
 import { TagIndex } from './tag-index.ts';
 import {
   TAG_TREE_VIEW_TYPE,
@@ -326,6 +328,7 @@ describe('TagNotes', () => {
     app.workspace.setLayoutReady__();
     Object.assign(app.metadataCache, { initialized: false, isCacheClean: (): boolean => true });
     const rebuild = vi.spyOn(TagIndex.prototype, 'rebuild');
+    const didUpdate = vi.spyOn(TagIndex.prototype, 'update');
     const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
     plugins.push(plugin);
     const onload = vi.spyOn(plugin, 'onload');
@@ -340,9 +343,10 @@ describe('TagNotes', () => {
     for (let index = 0; index < 20; index++) {
       app.metadataCache.trigger('changed', file, '', {});
     }
-    app.metadataCache.trigger('resolved');
+    app.metadataCache.trigger('resolve', file);
     await sleep({ milliseconds: 300 });
     expect(rebuild).not.toHaveBeenCalled();
+    expect(didUpdate).not.toHaveBeenCalled();
     expect(plugin.api.getTagNotes()).toEqual([]);
 
     Object.assign(app.metadataCache, { initialized: true });
@@ -352,35 +356,80 @@ describe('TagNotes', () => {
     });
     expect(plugin.api.getTagNotes().map((tag) => tag.path)).toEqual(['Tags/tag.md']);
   });
-  it('coalesces a burst of metadata events after the first build into one rebuild', async () => {
+  it('coalesces a burst of metadata events after the first build into one update, without a rebuild', async () => {
     const app = createReadyApp({ files: { 'Tags/tag.md': '' } });
-    const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
-    plugins.push(plugin);
-    const onload = vi.spyOn(plugin, 'onload');
-    plugin.load();
-    await onload.mock.results[0]?.value;
-    await waitForFirstBuild();
+    const plugin = await loadPlugin(app);
     const rebuild = vi.spyOn(TagIndex.prototype, 'rebuild');
-    const file = app.vault.getFileByPath('Tags/tag.md');
-    if (!file) {
-      throw new Error('Tag missing');
-    }
+    const didUpdate = vi.spyOn(TagIndex.prototype, 'update');
+    const file = getFile(app, 'Tags/tag.md');
     for (let index = 0; index < 20; index++) {
       app.metadataCache.trigger('changed', file, '', {});
     }
     app.metadataCache.trigger('deleted', file, null);
-    app.metadataCache.trigger('resolved');
+    app.metadataCache.trigger('resolve', file);
     app.vault.trigger('rename', file, 'Tags/old.md');
-    expect(rebuild).not.toHaveBeenCalled();
+    expect(didUpdate).not.toHaveBeenCalled();
     await vi.waitFor(() => {
-      expect(rebuild).toHaveBeenCalledTimes(1);
+      expect(didUpdate).toHaveBeenCalledTimes(1);
     });
     await sleep({ milliseconds: 300 });
-    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(didUpdate).toHaveBeenCalledTimes(1);
+    app.metadataCache.trigger('resolved');
+    app.vault.trigger('rename', app.vault.getFolderByPath('Tags'), 'Old');
+    await sleep({ milliseconds: 300 });
+    expect(didUpdate).toHaveBeenCalledTimes(1);
     app.metadataCache.trigger('changed', file, '', {});
     plugin.unload();
     await sleep({ milliseconds: 300 });
-    expect(rebuild).toHaveBeenCalledTimes(1);
+    expect(didUpdate).toHaveBeenCalledTimes(1);
+    expect(rebuild).not.toHaveBeenCalled();
+  });
+  it('refreshes query blocks and the tag tree after an event only when the index changed', async () => {
+    const app = createReadyApp({ files: { 'Note.md': '', 'Tags/tag.md': '' } });
+    const plugin = await loadPlugin(app);
+    const host = PluginHost.fromOriginalType2__(plugin);
+    const refreshBlock = vi.spyOn(TagNotesBlock.prototype, 'refresh');
+    const refreshTree = vi.spyOn(TagTreeView.prototype, 'refresh');
+    const element = createDiv();
+    host.markdownCodeBlockProcessors__.get('tag-notes')?.(
+      'tag: tag',
+      element,
+      castTo<MarkdownPostProcessorContext>({
+        addChild: (child: MarkdownRenderChild): void => {
+          child.load();
+        },
+        sourcePath: 'Source.md'
+      })
+    );
+    host.commands__.get('open-tag-tree')?.callback?.();
+    await vi.waitFor(() => {
+      expect(refreshTree).toHaveBeenCalled();
+    });
+    expect(element.textContent).toBe('No tagged notes.');
+    const didUpdate = vi.spyOn(TagIndex.prototype, 'update');
+    refreshBlock.mockClear();
+    refreshTree.mockClear();
+    const note = getFile(app, 'Note.md');
+
+    await triggerChanged();
+    expect(didUpdate).toHaveLastReturnedWith(false);
+    expect(refreshBlock).not.toHaveBeenCalled();
+    expect(refreshTree).not.toHaveBeenCalled();
+
+    vi.spyOn(app.metadataCache, 'getFileCache').mockImplementation((file) => file.path === 'Note.md' ? { frontmatter: { keywords: 'tag' }, frontmatterLinks: [{ key: 'keywords', link: 'tag', original: '[[tag]]' }] } : null);
+    await triggerChanged();
+    expect(didUpdate).toHaveLastReturnedWith(true);
+    expect(refreshBlock).toHaveBeenCalledOnce();
+    expect(refreshTree).toHaveBeenCalledOnce();
+    expect(element.textContent).toBe('Note');
+
+    async function triggerChanged(): Promise<void> {
+      const callCount = didUpdate.mock.calls.length;
+      app.metadataCache.trigger('changed', note, '', {});
+      await vi.waitFor(() => {
+        expect(didUpdate).toHaveBeenCalledTimes(callCount + 1);
+      });
+    }
   });
   it('extends the Obsidian Plugin class', () => {
     expect(Plugin.prototype).toBeInstanceOf(ObsidianPlugin);
@@ -392,6 +441,20 @@ function createReadyApp(...arguments_: Parameters<typeof App.createConfigured__>
   app.workspace.setLayoutReady__();
   markMetadataCacheReady(app);
   return app;
+}
+
+function getFile(app: App, path: string): TFile {
+  return ensureNonNullable(app.vault.getFileByPath(path)).asOriginalType2__();
+}
+
+async function loadPlugin(app: App): Promise<Plugin> {
+  const plugin = new Plugin(app.asOriginalType__(), { author: 'test', description: 'test', id: 'tag-notes', minAppVersion: '1.14.4', name: 'Tag Notes', version: '0.0.0' });
+  plugins.push(plugin);
+  const onload = vi.spyOn(plugin, 'onload');
+  plugin.load();
+  await onload.mock.results[0]?.value;
+  await waitForFirstBuild();
+  return plugin;
 }
 
 function markMetadataCacheReady(app: App): void {

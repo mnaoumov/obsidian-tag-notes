@@ -50,6 +50,29 @@ it('renders direct and descendant results as safe internal links and refreshes e
   vi.restoreAllMocks();
 });
 
+it('refreshes a block whose tag path now leads to another note, and no other block', () => {
+  const app = App.createConfigured__({ files: { 'Other/Topic.md': '', 'Tags/Topic.md': '' } });
+  const api = new TagIndex({ app: app.asOriginalType__(), reportCycle: vi.fn(), settings: (): PluginSettings => new PluginSettings() });
+  api.rebuild();
+  const resolver = vi.spyOn(app.metadataCache, 'getFirstLinkpathDest').mockReturnValue(app.vault.getFileByPath('Tags/Topic.md'));
+  const element = createDiv();
+  const block = new TagNotesBlock({ api, app: app.asOriginalType__(), containerEl: element, source: 'tag: Topic', sourcePath: '' });
+  const invalid = new TagNotesBlock({ api, app: app.asOriginalType__(), containerEl: createDiv(), source: '', sourcePath: '' });
+  block.load();
+  invalid.load();
+  const refresh = vi.spyOn(TagNotesBlock.prototype, 'refresh');
+  block.refreshIfTagMoved();
+  expect(refresh).not.toHaveBeenCalled();
+  resolver.mockReturnValue(app.vault.getFileByPath('Other/Topic.md'));
+  block.refreshIfTagMoved();
+  invalid.refreshIfTagMoved();
+  expect(refresh).toHaveBeenCalledOnce();
+  expect(element.textContent).toBe('Tag note not found: Topic');
+  block.unload();
+  invalid.unload();
+  vi.restoreAllMocks();
+});
+
 it.each(['', '[]', 'hello', 'tag: [a]', 'tag: " "', 'includeDescendants: true', 'tag: A\nincludeDescendants: "true"', 'tag: A\ndescendants: true', 'tag: ['])('explains invalid queries without throwing: %s', (source) => {
   const app = App.createConfigured__();
   const api = new TagIndex({ app: app.asOriginalType__(), reportCycle: vi.fn(), settings: (): PluginSettings => new PluginSettings() });

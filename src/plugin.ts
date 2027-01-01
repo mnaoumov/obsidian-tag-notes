@@ -1,4 +1,5 @@
 import type { PluginApiDeclaration } from '@mnaoumov/obsidian-lib/plugin/plugin-api';
+import type { TAbstractFile } from 'obsidian';
 
 import { OpenDemoVaultCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/open-demo-vault-command-handler';
 import { UndoBulkOperationCommandHandler } from '@mnaoumov/obsidian-lib/command-handlers/undo-bulk-operation-command-handler';
@@ -9,7 +10,10 @@ import { PluginDataHandler } from '@mnaoumov/obsidian-lib/data-handler';
 import { PluginBase } from '@mnaoumov/obsidian-lib/plugin/plugin';
 import { PluginEventSourceImpl } from '@mnaoumov/obsidian-lib/plugin/plugin-event-source';
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
-import { debounce } from 'obsidian';
+import {
+  debounce,
+  TFile
+} from 'obsidian';
 
 import type { TagNotesApi } from '../api.d.ts';
 
@@ -29,7 +33,7 @@ import {
 import { TagPicker } from './tagging/tag-picker.ts';
 import { TagSuggest } from './tagging/tag-suggest.ts';
 
-const REBUILD_DEBOUNCE_IN_MILLISECONDS = 100;
+const UPDATE_DEBOUNCE_IN_MILLISECONDS = 100;
 
 export class Plugin extends PluginBase {
   private readonly tagIndex = new TagIndex({
@@ -186,31 +190,39 @@ export class Plugin extends PluginBase {
     // Nothing is indexed until the metadata cache is ready: the first build runs once, from
     // `CallbackMetadataCacheReadyComponent`, so Obsidian's initial indexing does not cost one whole-vault walk per note.
     let isIndexReady = false;
+    const { tagIndex } = this;
     const rebuild = (): void => {
       this.indexSettings = Object.assign(new PluginSettings(), pluginSettingsComponent.settings);
       if (!isIndexReady) {
         return;
       }
 
-      this.tagIndex.rebuild();
-      for (const block of this.queryBlocks) {
-        block.refresh();
-      }
-      for (const leaf of this.app.workspace.getLeavesOfType(TAG_TREE_VIEW_TYPE)) {
-        if (leaf.view instanceof TagTreeView) {
-          leaf.view.refresh();
-        }
-      }
+      tagIndex.rebuild();
+      this.refreshViews();
     };
-    // A burst of metadata events (a sync, a bulk rename, one edit's `changed` and `resolved`) costs one rebuild.
-    const scheduleRebuild = debounce(rebuild, REBUILD_DEBOUNCE_IN_MILLISECONDS);
-    function onMetadataEvent(): void {
-      if (isIndexReady) {
-        scheduleRebuild();
+    // A burst of metadata events (a sync, a bulk rename, one edit's `changed` and `resolve`) costs one update.
+    const scheduleUpdate = debounce((): void => {
+      if (tagIndex.update()) {
+        this.refreshViews();
+        return;
       }
+
+      // A new or moved note can take over a block's tag path without touching any tag.
+      for (const block of this.queryBlocks) {
+        block.refreshIfTagMoved();
+      }
+    }, UPDATE_DEBOUNCE_IN_MILLISECONDS);
+    function onFileEvent(file: TAbstractFile): void {
+      // Renaming a folder also fires `rename` for each file in it.
+      if (!(isIndexReady && file instanceof TFile)) {
+        return;
+      }
+
+      tagIndex.invalidate(file);
+      scheduleUpdate();
     }
     this.register(() => {
-      scheduleRebuild.cancel();
+      scheduleUpdate.cancel();
     });
     this.addChild(
       new CallbackMetadataCacheReadyComponent(this.app, () => {
@@ -218,10 +230,12 @@ export class Plugin extends PluginBase {
         rebuild();
       }, { pluginNoticeComponent: this.pluginNoticeComponent })
     );
-    this.registerEvent(this.app.metadataCache.on('changed', onMetadataEvent));
-    this.registerEvent(this.app.metadataCache.on('deleted', onMetadataEvent));
-    this.registerEvent(this.app.metadataCache.on('resolved', onMetadataEvent));
-    this.registerEvent(this.app.vault.on('rename', onMetadataEvent));
+    this.registerEvent(this.app.metadataCache.on('changed', onFileEvent));
+    this.registerEvent(this.app.metadataCache.on('deleted', onFileEvent));
+    // Obsidian resolves a note's links again when a file they name appears, moves or goes, and a plugin that adds
+    // Frontmatter links announces them with this event.
+    this.registerEvent(this.app.metadataCache.on('resolve', onFileEvent));
+    this.registerEvent(this.app.vault.on('rename', onFileEvent));
     const saveRef = pluginSettingsComponent.on('saveSettings', rebuild);
     const loadRef = pluginSettingsComponent.on('loadSettings', rebuild);
     this.register(() => {
@@ -253,5 +267,16 @@ export class Plugin extends PluginBase {
 
     await leaf.setViewState({ active: true, type: TAG_TREE_VIEW_TYPE });
     await this.app.workspace.revealLeaf(leaf);
+  }
+
+  private refreshViews(): void {
+    for (const block of this.queryBlocks) {
+      block.refresh();
+    }
+    for (const leaf of this.app.workspace.getLeavesOfType(TAG_TREE_VIEW_TYPE)) {
+      if (leaf.view instanceof TagTreeView) {
+        leaf.view.refresh();
+      }
+    }
   }
 }

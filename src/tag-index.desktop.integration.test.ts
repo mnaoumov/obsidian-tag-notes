@@ -1,3 +1,5 @@
+import type { TFile } from 'obsidian';
+
 import { evalInObsidian } from 'obsidian-integration-testing';
 import {
   describe,
@@ -123,6 +125,74 @@ describe('Tag index in Obsidian', () => {
       }
     });
     expect(result).toEqual({ direct: 0, withDescendants: 0 });
+  });
+
+  it('keeps the same index as a full rebuild while tags are created, moved, renamed and deleted', async () => {
+    const result = await evalInObsidian({
+      async callback({ app, lib: { waitUntil } }) {
+        const plugin = app.plugins.getPlugin('tag-notes');
+        if (!plugin || !('api' in plugin) || !plugin.onExternalSettingsChange) {
+          throw new Error('Tag Notes API missing');
+        }
+        const { onExternalSettingsChange } = plugin;
+        const api = plugin.api as TagNotesApi;
+        if (!app.vault.getFolderByPath('Tags')) {
+          await app.vault.createFolder('Tags');
+        }
+        await app.vault.createFolder('Parity');
+        await app.vault.createFolder('Parity/Area');
+        const note = await app.vault.create('Parity/Note.md', '---\nkeywords:\n  - "[[Area/ParityTopic]]"\n  - "[[ParityLater]]"\n---\n');
+        const topic = await app.vault.create('Tags/ParityTopic.md', '---\nbroader: "[[ParityRoot]]"\n---\n');
+        const mismatches: string[] = [];
+
+        // The link asks for `Area/ParityTopic`, so only a move of the note, its name unchanged, makes it a tag of the note.
+        await waitUntil({ message: 'topic indexed without its parent', predicate: () => api.isTagNote(topic) });
+        const initialTags = getPaths(api.getTags(note));
+        await app.vault.rename(topic, 'Parity/Area/ParityTopic.md');
+        await waitUntil({ message: 'moved tag resolved', predicate: () => api.getTags(note).includes(topic) });
+        await recordMismatch('move');
+
+        const root = await app.vault.create('Parity/ParityRoot.md', 'Root');
+        const later = await app.vault.create('Parity/ParityLater.md', 'Later');
+        await waitUntil({ message: 'created targets resolved', predicate: () => api.getTags(note).length === 2 && api.getParents(topic).includes(root) });
+        const rootCounts = api.getCounts(root);
+        await recordMismatch('create');
+
+        const area = app.vault.getFolderByPath('Parity/Area');
+        if (!area) {
+          throw new Error('Folder missing');
+        }
+        await app.vault.rename(area, 'Parity/Moved');
+        await waitUntil({ message: 'folder rename unresolved the link', predicate: () => !api.getTags(note).includes(topic) });
+        await recordMismatch('folder rename');
+
+        await app.vault.delete(later);
+        await waitUntil({ message: 'deleted tag removed', predicate: () => api.getTags(note).length === 0 });
+        await recordMismatch('delete');
+        return { initialTags, mismatches, rootCounts };
+
+        async function recordMismatch(step: string): Promise<void> {
+          const updated = takeSnapshot();
+          // Loading the settings again rebuilds the whole index.
+          await onExternalSettingsChange.call(plugin);
+          if (takeSnapshot() !== updated) {
+            mismatches.push(step);
+          }
+        }
+
+        function getPaths(files: readonly TFile[]): string[] {
+          return files.map((file) => file.path);
+        }
+
+        function takeSnapshot(): string {
+          return JSON.stringify([
+            getPaths(api.getTagNotes()),
+            app.vault.getMarkdownFiles().map((file) => [file.path, getPaths(api.getTags(file)), getPaths(api.getParents(file)), getPaths(api.getChildren(file)), getPaths(api.getTaggedNotes(file)), api.getCounts(file)])
+          ]);
+        }
+      }
+    });
+    expect(result).toEqual({ initialTags: [], mismatches: [], rootCounts: { direct: 0, withDescendants: 1 } });
   });
 
   it('breaks a real hierarchy cycle without rewriting frontmatter', async () => {

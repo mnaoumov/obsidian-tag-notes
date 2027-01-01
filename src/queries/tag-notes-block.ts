@@ -1,4 +1,7 @@
-import type { App } from 'obsidian';
+import type {
+  App,
+  TFile
+} from 'obsidian';
 
 import { invokeAsyncSafely } from '@mnaoumov/typescript-lib/async';
 import {
@@ -27,6 +30,8 @@ export class TagNotesBlock extends MarkdownRenderChild {
   private readonly app: App;
   private readonly source: string;
   private readonly sourcePath: string;
+  private tag: null | TFile = null;
+  private tagPath: null | string = null;
 
   public constructor(params: TagNotesBlockConstructorParams) {
     super(params.containerEl);
@@ -57,6 +62,8 @@ export class TagNotesBlock extends MarkdownRenderChild {
     try {
       const query = parseQuery(this.source);
       const tag = this.app.metadataCache.getFirstLinkpathDest(query.tag, this.sourcePath);
+      this.tag = tag;
+      this.tagPath = query.tag;
       if (!tag || !this.api.isTagNote(tag)) {
         this.containerEl.createEl('p', { text: `Tag note not found: ${query.tag}` });
         return;
@@ -78,6 +85,15 @@ export class TagNotesBlock extends MarkdownRenderChild {
       }
     } catch (error) {
       this.containerEl.createEl('p', { cls: 'tag-notes-query-error', text: `Invalid tag-notes query: ${String(error)}` });
+    }
+  }
+
+  /**
+  Refreshes the block only when its tag path now leads to another note.
+  */
+  public refreshIfTagMoved(): void {
+    if (this.tagPath !== null && this.app.metadataCache.getFirstLinkpathDest(this.tagPath, this.sourcePath) !== this.tag) {
+      this.refresh();
     }
   }
 }

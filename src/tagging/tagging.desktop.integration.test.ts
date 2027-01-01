@@ -14,7 +14,7 @@ it('offers tag notes by alias and tags through the editor', async () => {
       }
       await app.vault.create('Tags/SuggestAlpha.md', '---\naliases:\n  - SuggestAlias\n---\n');
       const source = await app.vault.create('SuggestSource.md', 'Text ');
-      await app.workspace.getLeaf(false).openFile(source);
+      await app.workspace.getLeaf(false).openFile(source, { state: { mode: 'source' } });
       const view = app.workspace.getActiveViewOfType(MarkdownView);
       if (!view) {
         throw new Error('Editor missing');
@@ -49,7 +49,7 @@ it('creates from the command and avoids duplicate property links across link for
       }
       const api = plugin.api as TagNotesApi;
       const source = await app.vault.create('SuggestCommandSource.md', 'Command text');
-      await app.workspace.getLeaf(false).openFile(source);
+      await app.workspace.getLeaf(false).openFile(source, { state: { mode: 'source' } });
       // Installing the second override below restores this one first, so `linkFormat` always holds the live one.
       let linkFormat = await useVaultConfig({ values: { useMarkdownLinks: true } });
       const processFrontMatter = app.fileManager.processFrontMatter.bind(app.fileManager);
@@ -115,7 +115,7 @@ it('loads a custom trigger and inserts body mentions without adding tags', async
       await app.plugins.enablePlugin('tag-notes');
       try {
         const source = await app.vault.create('SuggestBodySource.md', 'Body ');
-        await app.workspace.getLeaf(false).openFile(source);
+        await app.workspace.getLeaf(false).openFile(source, { state: { mode: 'source' } });
         const view = app.workspace.getActiveViewOfType(MarkdownView);
         if (!view) {
           throw new Error('Editor missing');
@@ -141,7 +141,7 @@ it('leaves both notes unchanged when the active editor switches during selection
       const first = await app.vault.create('SuggestStaleFirst.md', 'First note');
       const second = await app.vault.create('SuggestStaleSecond.md', 'Second note');
       const leaf = app.workspace.getLeaf(false);
-      await leaf.openFile(first);
+      await leaf.openFile(first, { state: { mode: 'source' } });
       app.commands.executeCommandById('tag-notes:tag-this-note');
       await waitUntil({ message: 'stale picker opened', predicate: () => document.querySelector('.prompt-input') !== null, timeoutInMilliseconds: 2500 });
       const input = document.querySelector<HTMLInputElement>('.prompt-input');
@@ -151,7 +151,7 @@ it('leaves both notes unchanged when the active editor switches during selection
       input.value = 'SuggestAlpha';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await waitUntil({ message: 'stale choice rendered', predicate: () => document.querySelector('.tag-notes-suggestion')?.textContent.includes('SuggestAlpha') === true, timeoutInMilliseconds: 2500 });
-      await leaf.openFile(second);
+      await leaf.openFile(second, { state: { mode: 'source' } });
       input.focus();
       await pressKey({ key: 'Enter' });
       await waitUntil({ message: 'stale selection rejected', predicate: () => [...document.querySelectorAll('.notice')].some((notice) => notice.textContent.includes('The note changed')), timeoutInMilliseconds: 2500 });

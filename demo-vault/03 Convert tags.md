@@ -6,7 +6,7 @@ Turn existing inline tags and the core `tags` property into links to tag notes. 
 
 The example [Source](<./Materials/03 Convert tags/Source.md>) contains two tags with the same leaf name under different parents. This button restores that source and chooses the demo's migration settings. Clicking the rectangle runs the setup and shows the result below it; the `</>` toggle shows its source.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Prepare the migration example
 ---

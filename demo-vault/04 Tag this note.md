@@ -6,7 +6,7 @@ Choose tag notes while writing, without editing YAML by hand. `Tag this note` se
 
 Click the captioned rectangle below to prepare the supplied example. The result appears below the button; its `</>` toggle shows the code.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Prepare property tagging
 ---
@@ -24,7 +24,7 @@ The default trigger is `@` because Obsidian's core tag suggester takes precedenc
 
 ## Try a body mention
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Prepare body mentions
 ---

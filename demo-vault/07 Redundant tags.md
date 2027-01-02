@@ -4,7 +4,7 @@ The `Check redundant tags` command lists every note that links a tag together wi
 
 ## Run the check
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Check redundant tags
 ---

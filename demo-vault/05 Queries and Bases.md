@@ -6,7 +6,7 @@ List tagged notes inside any note with a `tag-notes` code block. Export a tag su
 
 Click this captioned rectangle to configure the supplied example. Its result appears below it; the `</>` toggle shows the code.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Prepare tag queries
 ---

@@ -4,7 +4,7 @@ The `Open tag tree` command opens a left-sidebar view, like the core Tags pane, 
 
 ## Open the tree
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Open the tag tree
 ---

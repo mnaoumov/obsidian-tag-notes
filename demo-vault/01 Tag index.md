@@ -8,7 +8,7 @@ A tag note's `broader` list links to its parents. Several parents are allowed. A
 
 A direct count includes only notes linked to that tag. A subtree count includes all descendants and counts each note once, even when it links to both a parent and its child.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Read the example's counts
 ---

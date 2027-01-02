@@ -46,7 +46,7 @@ See [Tag this note](<./04 Tag this note.md>) to try both actions.
 
 ## Try a different property
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Use topics as the tags property
 ---
@@ -55,7 +55,7 @@ await require('/demoSetup.ts').setTagsPropertyName(app, 'topics');
 
 Manual equivalent: enter `topics` under **Tags property**. Existing `keywords` lists no longer tag notes until you restore that setting; no note is rewritten.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Restore keywords
 ---

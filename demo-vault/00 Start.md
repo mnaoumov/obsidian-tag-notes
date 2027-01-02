@@ -8,7 +8,7 @@ This vault demonstrates `Tag Notes`: a note is tagged by links in its `keywords`
 
 This button configures the shipped example and shows its direct and subtree counts.
 
-```code-button
+```codescript-toolkit-button
 ---
 caption: Show a parent and child tag
 ---
